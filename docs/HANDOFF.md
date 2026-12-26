@@ -90,3 +90,11 @@ node tools/preview.mjs
 
 - 下一步：由常駐窗口「**GH 發布員**」接手單線建倉 `peterkuo/redaction-pen`、推送 `main`、啟用 Pages、線上驗收並投遞 `directory-queue`（建議公開清單簡介草稿：「純本機截圖塗黑與真馬賽克打碼，零上傳、自動剝除 EXIF，徹底杜絕文字反推還原。」）。
 - 若日後需要，可再視使用者回饋補強「壓平目前畫布（不可再對照原圖）」與「多張批次打碼」。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T13:12:43.613Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/redaction-pen（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/redaction-pen/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs redaction-pen --sync --queue` 投遞至 `webApps` 待合批收錄。
