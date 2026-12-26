@@ -1,0 +1,3437 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Redact Pen — true pixel-destroying mosaic and solid blackout for screenshots. 100% local, zero uploads, offline-ready.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Redact Pen">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Redact Pen">
+  <meta property="og:description" content="True pixel-destroying mosaic and solid blackout for screenshots. 100% local in your browser.">
+  <title>Redact Pen</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f5f3ec;
+  --surface: #fffef9;
+  --surface-alt: #eceae1;
+  --line: #dad8cd;
+  --line-strong: #c2bfb2;
+  --ink: #222924;
+  --muted: #5a635d;
+  --accent: #2f5242;
+  --accent-hover: #254235;
+  --accent-ink: #ffffff;
+  --danger: #8c3430;
+  --danger-bg: #f5e6e5;
+  --canvas-bg: #e7e4da;
+  --radius: 12px;
+  --tap-min: 44px;
+  --top-gap: 40px;
+  font: 100%/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(18px, 3.2svh, 36px); }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 16px; }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) max(14px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  background: var(--bg);
+  color: var(--ink);
+  overflow-x: hidden;
+}
+
+.app {
+  width: min(100%, 72rem);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Header */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+.brand-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.brand-line strong {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.meta-line {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.author-tag {
+  color: var(--muted);
+  user-select: text;
+}
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+button, select, #offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+  color: var(--ink);
+  padding: 8px 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+button svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+button:hover:not(:disabled), select:hover {
+  border-color: var(--line-strong);
+}
+button:active:not(:disabled) {
+  filter: brightness(0.92);
+}
+button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#language {
+  min-width: max(6.8rem, 108px);
+  max-width: 10rem;
+  font-size: 0.92rem;
+  background: var(--surface);
+  white-space: nowrap;
+}
+#help {
+  width: 44px;
+  padding: 0;
+  font-weight: 700;
+  background: var(--surface);
+}
+
+/* Main workspace */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 19rem;
+  gap: 16px;
+  align-items: start;
+  flex: 1;
+  min-width: 0;
+}
+
+.stage-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.canvas-shell {
+  position: relative;
+  background: var(--canvas-bg);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  min-height: 260px;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.canvas-shell.dragover {
+  border-color: var(--accent);
+  border-style: dashed;
+  background: #dfe5df;
+}
+#canvas {
+  display: block;
+  max-width: 100%;
+  max-height: min(68dvh, 620px);
+  width: auto;
+  height: auto;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 2px 12px rgba(24, 32, 26, 0.12);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: default;
+}
+
+.drag-overlay {
+  position: absolute;
+  inset: 10px;
+  border-radius: 12px;
+  border: 2px dashed var(--accent);
+  background: rgba(245, 243, 236, 0.92);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--accent);
+  font-weight: 600;
+  pointer-events: none;
+}
+.drag-overlay svg {
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.compare-badge {
+  position: absolute;
+  top: 18px;
+  inset-inline-start: 18px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(34, 41, 36, 0.86);
+  color: #fffef9;
+  font-size: 0.78rem;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 0.84rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  padding-inline: 2px;
+}
+.status-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.privacy-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.privacy-chip svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.safety-note {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f0ece0;
+  border: 1px solid var(--line);
+  color: #554c2e;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+/* Tool Panel */
+.tool-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.inline-group {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.group-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+.divider {
+  height: 1px;
+  background: var(--line);
+}
+
+/* Segmented tool picker */
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  background: var(--surface-alt);
+  padding: 4px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+}
+.seg-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 58px;
+  padding: 6px 4px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.seg-btn.active {
+  background: var(--surface);
+  border-color: var(--line-strong);
+  color: var(--accent);
+  box-shadow: 0 1px 4px rgba(24, 32, 26, 0.08);
+}
+
+/* Color swatches */
+.swatch-row {
+  display: flex;
+  gap: 6px;
+}
+.swatch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 10px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  background: var(--bg);
+}
+.swatch-btn.active {
+  border-color: var(--accent);
+  background: #e9efe9;
+  font-weight: 600;
+}
+.swatch-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.swatch-dot.black { background: #000000; border: 1px solid #000000; }
+.swatch-dot.white { background: #ffffff; border: 1px solid #8a8f8a; }
+
+/* Sliders */
+.slider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.slider-head output {
+  font-size: 0.84rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+input[type="range"] {
+  width: 100%;
+  min-height: 36px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  min-height: 36px;
+  cursor: pointer;
+}
+.toggle-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* Action button grids */
+.action-grid {
+  display: grid;
+  gap: 6px;
+}
+.action-grid.four {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.action-grid.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.action-grid.three .ctrl-btn {
+  flex-direction: column;
+  gap: 4px;
+  min-height: 52px;
+  padding: 6px 4px;
+  font-size: 0.78rem;
+}
+.ctrl-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: var(--bg);
+  text-align: center;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.ctrl-btn.danger:not(:disabled) {
+  color: var(--danger);
+  border-color: #e0c7c5;
+  background: var(--danger-bg);
+}
+
+/* Export controls */
+.export-row {
+  display: flex;
+  gap: 8px;
+}
+#exportFormat {
+  min-width: 72px;
+  width: 76px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  background: var(--bg);
+  flex-shrink: 0;
+  padding-inline: 8px;
+}
+.primary-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 48px;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  font-size: 0.94rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.primary-btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+.secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  background: var(--surface);
+  border-color: var(--line-strong);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.secondary-btn.full {
+  width: 100%;
+}
+
+/* Dialog */
+dialog {
+  color: var(--ink);
+  width: min(92vw, 30rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+dialog::backdrop {
+  background: rgba(30, 36, 32, 0.36);
+}
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+h2 { margin: 0; font-size: 1.2rem; }
+h3 { margin: 14px 0 4px; font-size: 0.96rem; }
+p { margin: 4px 0 8px; font-size: 0.92rem; line-height: 1.5; }
+.share-top { margin-bottom: 12px; }
+.help-section {
+  border-block: 1px solid var(--line);
+  padding-block: 10px 6px;
+  margin-bottom: 10px;
+}
+.help-list {
+  margin: 6px 0 8px;
+  padding-inline-start: 1.2rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.help-list li { margin-bottom: 4px; }
+.help-note {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+.help-details {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 12px;
+  padding-bottom: 6px;
+}
+.help-details summary {
+  padding-block: 10px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.backup-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.backup-actions .ctrl-btn {
+  flex: 1 1 8rem;
+}
+#offline {
+  display: block;
+  margin-top: 12px;
+  text-align: center;
+  text-decoration: none;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+footer {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 12px;
+  font-size: 0.88rem;
+}
+.footer-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.footer-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+footer a, summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.78rem;
+}
+
+#update[hidden] { display: none; }
+#update {
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  overflow-wrap: anywhere;
+}
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) {
+  display: block;
+  margin-block: 6px;
+  font-size: 0.9rem;
+}
+
+/* Version history */
+#versions {
+  margin-block: 14px;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#versions summary {
+  display: list-item;
+  margin: 0;
+  padding-block: 12px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.9rem; line-height: 1.5; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); }
+#pastVersions a, #allVersions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  color: inherit;
+  background: var(--surface-alt);
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 12px;
+  min-width: 48px;
+  min-height: 44px;
+  text-align: center;
+  touch-action: manipulation;
+}
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word; }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer; }
+#versions [hidden] { display: none; }
+#versions :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+#pastVersions a:active { opacity: 0.72; }
+
+/* Toast */
+#toast {
+  position: fixed;
+  inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 18px) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.9rem;
+  max-width: min(92vw, 26rem);
+  text-align: center;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+#toast:popover-open, #toast.show { opacity: 1; }
+
+/* Responsive mobile layout */
+@media (max-width: 820px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .canvas-shell {
+    min-height: 210px;
+    padding: 8px;
+  }
+  #canvas {
+    max-height: min(46dvh, 390px);
+  }
+  .tool-panel {
+    padding: 12px;
+    gap: 10px;
+  }
+  .action-grid.four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .ctrl-btn {
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 4px;
+    font-size: 0.76rem;
+  }
+  .seg-btn {
+    min-height: 52px;
+    font-size: 0.78rem;
+  }
+}
+
+@media (max-width: 440px) {
+  body {
+    padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+  }
+  .brand-line strong {
+    font-size: 1.04rem;
+  }
+  .meta-line {
+    font-size: 0.75rem;
+  }
+  #language {
+    min-width: 88px;
+    max-width: 7.4rem;
+    font-size: 0.85rem;
+    padding-inline: 6px;
+  }
+  .action-grid.four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ctrl-btn {
+    flex-direction: row;
+    font-size: 0.8rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand-line">
+        <strong id="appTitle" data-text="appTitle">Redact Pen</strong>
+        <span class="meta-line" dir="ltr">
+          <small id="version"></small>
+          <small class="author-tag">· by TaiOne</small>
+        </span>
+      </div>
+      <div class="topbar-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <section class="stage-panel" aria-label="Screenshot canvas area">
+        <div id="dropZone" class="canvas-shell">
+          <canvas id="canvas" tabindex="0" aria-label="Redaction canvas"></canvas>
+          <div id="dragOverlay" class="drag-overlay" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+            <span data-text="dropPrompt">Drop screenshot here</span>
+          </div>
+          <div id="compareBadge" class="compare-badge" hidden data-text="comparing">Original preview</div>
+        </div>
+        <div class="status-bar">
+          <span id="statusText" class="status-text" aria-live="polite"></span>
+          <span class="privacy-chip">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v6c0 4.5 3 8 7 9 4-1 7-4.5 7-9V6l-7-3Z"/></svg>
+            <span data-text="localOnly">Local only · Zero upload</span>
+          </span>
+        </div>
+        <p id="mosaicHint" class="safety-note" hidden data-text="mosaicSafetyNote">Mosaic obscures text visually; use Solid Mask for critical secrets.</p>
+      </section>
+
+      <aside class="tool-panel" aria-label="Redaction controls">
+        <div class="group">
+          <span class="group-label" data-text="modeLabel">Mask mode</span>
+          <div class="segmented" role="group" aria-label="Mask mode">
+            <button id="modeSolid" type="button" class="seg-btn active" data-mode="solid" aria-pressed="true">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="2" fill="currentColor" stroke="none"/></svg>
+              <span data-text="modeSolid">Solid</span>
+            </button>
+            <button id="modeMosaic" type="button" class="seg-btn" data-mode="mosaic" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="4" y="5" width="5.3" height="4.6" fill="currentColor" stroke="none"/>
+                <rect x="9.3" y="5" width="5.4" height="4.6" fill="currentColor" opacity=".4" stroke="none"/>
+                <rect x="14.7" y="5" width="5.3" height="4.6" fill="currentColor" opacity=".75" stroke="none"/>
+                <rect x="4" y="9.6" width="5.3" height="4.8" fill="currentColor" opacity=".35" stroke="none"/>
+                <rect x="9.3" y="9.6" width="5.4" height="4.8" fill="currentColor" stroke="none"/>
+                <rect x="14.7" y="9.6" width="5.3" height="4.8" fill="currentColor" opacity=".45" stroke="none"/>
+                <rect x="4" y="14.4" width="5.3" height="4.6" fill="currentColor" opacity=".8" stroke="none"/>
+                <rect x="9.3" y="14.4" width="5.4" height="4.6" fill="currentColor" opacity=".3" stroke="none"/>
+                <rect x="14.7" y="14.4" width="5.3" height="4.6" fill="currentColor" stroke="none"/>
+              </svg>
+              <span data-text="modeMosaic">Mosaic</span>
+            </button>
+            <button id="modeBrush" type="button" class="seg-btn" data-mode="brush" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17c3.5-5 6.5-5 8-2s4.5 3 8-2"/><path d="M16 4l4 4-8 8H8v-4l8-8Z"/></svg>
+              <span data-text="modeBrush">Brush</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="colorGroup" class="group inline-group">
+          <span class="group-label" data-text="maskColor">Mask ink</span>
+          <div class="swatch-row">
+            <button id="colorBlack" type="button" class="swatch-btn active" data-color="#000000" aria-pressed="true">
+              <span class="swatch-dot black" aria-hidden="true"></span>
+              <span data-text="inkBlack">Black</span>
+            </button>
+            <button id="colorWhite" type="button" class="swatch-btn" data-color="#ffffff" aria-pressed="false">
+              <span class="swatch-dot white" aria-hidden="true"></span>
+              <span data-text="inkWhite">White</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="mosaicGroup" class="group" hidden>
+          <div class="slider-head">
+            <label for="mosaicSize" class="group-label" data-text="mosaicSize">Block size</label>
+            <output id="mosaicSizeOut" for="mosaicSize" dir="ltr">16 px</output>
+          </div>
+          <input id="mosaicSize" type="range" min="8" max="48" step="2" value="16">
+          <label class="toggle-row" for="hardQuantize">
+            <input id="hardQuantize" type="checkbox" checked>
+            <span data-text="hardQuantize">Anti-recovery quantize</span>
+          </label>
+        </div>
+
+        <div id="brushGroup" class="group" hidden>
+          <div class="slider-head">
+            <label for="brushSize" class="group-label" data-text="brushSize">Brush width</label>
+            <output id="brushSizeOut" for="brushSize" dir="ltr">32 px</output>
+          </div>
+          <input id="brushSize" type="range" min="16" max="80" step="2" value="32">
+        </div>
+
+        <div class="divider" role="separator"></div>
+
+        <div class="group">
+          <div class="action-grid four">
+            <button id="undo" type="button" class="ctrl-btn" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+              <span data-text="undo">Undo</span>
+            </button>
+            <button id="redo" type="button" class="ctrl-btn" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>
+              <span data-text="redo">Redo</span>
+            </button>
+            <button id="compare" type="button" class="ctrl-btn" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.8"/></svg>
+              <span data-text="compare">Hold original</span>
+            </button>
+            <button id="clear" type="button" class="ctrl-btn danger" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m-8 0 1 13h8l1-13"/></svg>
+              <span data-text="clear">Clear</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="divider" role="separator"></div>
+
+        <div class="group">
+          <span class="group-label" data-text="sourceLabel">Screenshot</span>
+          <div class="action-grid three">
+            <button id="openImage" type="button" class="ctrl-btn">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 16-5-5-6 6-2.5-2.5L3 19"/></svg>
+              <span data-text="openImage">Open</span>
+            </button>
+            <button id="pasteImage" type="button" class="ctrl-btn">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="12" height="15" rx="2"/><path d="M9 5V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/></svg>
+              <span data-text="pasteImage">Paste</span>
+            </button>
+            <button id="loadSample" type="button" class="ctrl-btn">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5M8 17h3"/></svg>
+              <span data-text="loadSample">Sample</span>
+            </button>
+          </div>
+          <input id="fileInput" type="file" accept="image/*" hidden>
+        </div>
+
+        <div class="divider" role="separator"></div>
+
+        <div class="group export-group">
+          <div class="export-row">
+            <select id="exportFormat" aria-label="Export format">
+              <option value="png">PNG</option>
+              <option value="jpeg">JPG</option>
+            </select>
+            <button id="download" type="button" class="primary-btn">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>
+              <span data-text="downloadImage">Save redacted</span>
+            </button>
+          </div>
+          <button id="copyImage" type="button" class="secondary-btn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v1"/></svg>
+            <span data-text="copyImage">Copy image</span>
+          </button>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <div class="share-top">
+      <button id="shareApp" type="button" class="secondary-btn full">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></svg>
+        <span data-text="shareApp">Share this tool</span>
+      </button>
+    </div>
+
+    <div class="help-section">
+      <h3 data-text="whySafeTitle">Why true pixel destruction?</h3>
+      <p data-text="whySafeBody"></p>
+      <ul class="help-list">
+        <li data-text="safeSolid"></li>
+        <li data-text="safeMosaic"></li>
+        <li data-text="safeNoMeta"></li>
+      </ul>
+      <p class="help-note" data-text="shortcutsHint"></p>
+    </div>
+
+    <details id="backupBox" class="help-details">
+      <summary data-text="backupTitle">Preferences backup (JSON)</summary>
+      <p data-text="backupHint"></p>
+      <div class="backup-actions">
+        <button id="exportPrefs" type="button" class="ctrl-btn" data-text="exportPrefs">Export JSON</button>
+        <button id="importPrefs" type="button" class="ctrl-btn" data-text="importPrefs">Import JSON</button>
+        <input id="prefsInput" type="file" accept="application/json,.json" hidden>
+      </div>
+    </details>
+
+    <p data-text="fixedVersion"></p>
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=redaction-pen&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+const messages = {
+  "en": {
+    "name": "English",
+    "appTitle": "Redact Pen",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "dropPrompt": "Drop screenshot here",
+    "comparing": "Original preview",
+    "localOnly": "Local only · Zero upload",
+    "mosaicSafetyNote": "Mosaic destroys pixels visually; use Solid Mask for critical secrets.",
+    "modeLabel": "Mask mode",
+    "modeSolid": "Solid",
+    "modeMosaic": "Mosaic",
+    "modeBrush": "Brush",
+    "maskColor": "Mask ink",
+    "inkBlack": "Black",
+    "inkWhite": "White",
+    "mosaicSize": "Block size",
+    "hardQuantize": "Anti-recovery quantize",
+    "brushSize": "Brush width",
+    "undo": "Undo",
+    "redo": "Redo",
+    "compare": "Hold original",
+    "clear": "Clear",
+    "sourceLabel": "Screenshot",
+    "openImage": "Open",
+    "pasteImage": "Paste",
+    "loadSample": "Sample",
+    "downloadImage": "Save redacted",
+    "copyImage": "Copy image",
+    "shareApp": "Share this tool",
+    "whySafeTitle": "Why true pixel destruction?",
+    "whySafeBody": "Soft highlighter brushes and blur filters leave recoverable data behind. Redact Pen overwrites actual RGBA pixel values directly in your browser and re-encodes a flat image.",
+    "safeSolid": "Solid mask (strongest): hard-edged 100% opaque black or white pixels with zero transparency or anti-aliasing bleed.",
+    "safeMosaic": "True mosaic: replaces every pixel inside each block with a single averaged (and optionally quantized) RGB value—no reversible blur.",
+    "safeNoMeta": "Privacy guaranteed: screenshots never leave your device, never get saved to browser storage, and exported PNG/JPG files strip EXIF/GPS metadata.",
+    "shortcutsHint": "Shortcuts: Ctrl/⌘+Z Undo · Ctrl/⌘+Shift+Z Redo · Ctrl/⌘+V Paste screenshot · Ctrl/⌘+S Save offline HTML.",
+    "backupTitle": "Preferences backup (JSON)",
+    "backupHint": "Only tool preferences (mode, block size, brush width, ink, format) are exported. Screenshots are never stored or included.",
+    "exportPrefs": "Export JSON",
+    "importPrefs": "Import JSON",
+    "statusSample": "Sample · {w}×{h} · {n} mark(s) · No metadata",
+    "statusImage": "{w}×{h} · {n} mark(s) · Metadata stripped",
+    "statusResized": "Image resized to {w}×{h} for mobile memory safety.",
+    "clearedToast": "Cleared all marks (tap Undo to restore).",
+    "sampleLoaded": "Loaded synthetic sample screenshot.",
+    "savedToast": "Saved {fmt} with metadata stripped.",
+    "copiedToast": "Redacted image copied to clipboard.",
+    "copyUnsupported": "Clipboard image copy unavailable—use Save redacted instead.",
+    "pasteEmpty": "No image found on clipboard.",
+    "pasteTip": "Press Ctrl+V / ⌘V to paste a screenshot directly.",
+    "loadError": "Could not open this image file.",
+    "shareCopied": "Tool link copied.",
+    "prefsExported": "Preferences JSON downloaded.",
+    "prefsImported": "Preferences restored.",
+    "prefsInvalid": "Invalid preferences JSON file."
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "appTitle": "截圖打碼筆",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "feedback": "回報問題／建議／敲碗",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。",
+    "dropPrompt": "放開滑鼠以載入截圖",
+    "comparing": "按住檢視原圖",
+    "localOnly": "純本機處理 · 零上傳",
+    "mosaicSafetyNote": "高機密文字建議改用「純黑遮罩」以徹底杜絕反推。",
+    "modeLabel": "遮蔽模式",
+    "modeSolid": "純黑遮罩",
+    "modeMosaic": "真馬賽克",
+    "modeBrush": "硬邊粗筆",
+    "maskColor": "遮罩顏色",
+    "inkBlack": "純黑",
+    "inkWhite": "純白",
+    "mosaicSize": "馬賽克格距",
+    "hardQuantize": "防還原色階量化",
+    "brushSize": "畫筆粗細",
+    "undo": "復原",
+    "redo": "重做",
+    "compare": "對照原圖",
+    "clear": "清除",
+    "sourceLabel": "截圖來源",
+    "openImage": "開啟圖片",
+    "pasteImage": "貼上截圖",
+    "loadSample": "範例圖",
+    "downloadImage": "下載已打碼圖",
+    "copyImage": "複製圖片",
+    "shareApp": "分享此工具",
+    "whySafeTitle": "為什麼要「真像素破壞」？",
+    "whySafeBody": "手機內建的半透明螢光筆或模糊濾鏡，調高亮度或對比仍可能還原文字。截圖打碼筆直接在瀏覽器覆寫底層 RGBA 像素，並重新編碼輸出。",
+    "safeSolid": "純黑／純白遮罩（最安全）：硬邊 100% 不透明像素覆寫，無半透明與抗鋸齒殘留。",
+    "safeMosaic": "真馬賽克：將每個方塊內的所有像素替換為單一均值（可加色階量化），絕不使用可逆模糊。",
+    "safeNoMeta": "隱私保證：截圖絕不上傳、絕不存進瀏覽器紀錄，匯出 PNG/JPG 時自動剝除 EXIF/GPS 中繼資料。",
+    "shortcutsHint": "快捷鍵：Ctrl/⌘+Z 復原 · Ctrl/⌘+Shift+Z 重做 · Ctrl/⌘+V 直接貼上截圖 · Ctrl/⌘+S 下載離線版。",
+    "backupTitle": "工具偏好備份（JSON）",
+    "backupHint": "僅匯出／匯入工具偏好（預設模式、格距、筆寬、色票、格式），絕不包含或儲存任何截圖。",
+    "exportPrefs": "匯出 JSON",
+    "importPrefs": "匯入 JSON",
+    "statusSample": "範例圖 · {w}×{h} · {n} 處遮蔽 · 無中繼資料",
+    "statusImage": "{w}×{h} · {n} 處遮蔽 · 已移除中繼資料",
+    "statusResized": "為避免手機記憶體不足，已等比例縮放至 {w}×{h}。",
+    "clearedToast": "已清除所有遮蔽（可按復原救回）。",
+    "sampleLoaded": "已載入虛構範例截圖。",
+    "savedToast": "已下載 {fmt}（已移除中繼資料）。",
+    "copiedToast": "已複製打碼圖片到剪貼簿。",
+    "copyUnsupported": "此瀏覽器不支援直接複製圖片，請改按下載。",
+    "pasteEmpty": "剪貼簿中沒有找到圖片。",
+    "pasteTip": "請直接按 Ctrl+V / ⌘V 貼上截圖。",
+    "loadError": "無法讀取這張圖片檔案。",
+    "shareCopied": "已複製工具網址。",
+    "prefsExported": "已匯出偏好設定 JSON。",
+    "prefsImported": "已還原偏好設定。",
+    "prefsInvalid": "偏好設定 JSON 格式無效。"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "appTitle": "截图打码笔",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "feedback": "反馈问题／建议／许愿",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。",
+    "dropPrompt": "松开以载入截图",
+    "comparing": "原图预览",
+    "localOnly": "纯本地处理 · 零上传",
+    "mosaicSafetyNote": "高机密信息建议改用纯黑遮罩以杜绝反推。",
+    "modeLabel": "遮蔽模式",
+    "modeSolid": "纯黑遮罩",
+    "modeMosaic": "真马赛克",
+    "modeBrush": "硬边粗笔",
+    "maskColor": "遮罩颜色",
+    "inkBlack": "纯黑",
+    "inkWhite": "纯白",
+    "mosaicSize": "马赛克格距",
+    "hardQuantize": "防还原色阶量化",
+    "brushSize": "画笔粗细",
+    "undo": "撤销",
+    "redo": "重做",
+    "compare": "对照原图",
+    "clear": "清除",
+    "sourceLabel": "截图来源",
+    "openImage": "打开图片",
+    "pasteImage": "粘贴截图",
+    "loadSample": "示例图",
+    "downloadImage": "保存打码图",
+    "copyImage": "复制图片",
+    "shareApp": "分享此工具",
+    "whySafeTitle": "为什么需要真像素破坏？",
+    "whySafeBody": "半透明画笔或模糊滤镜容易被调亮还原。本工具直接在本地覆写 RGBA 像素并重新编码输出。",
+    "safeSolid": "纯色遮罩（最强）：100% 不透明硬边覆写，无抗锯齿残留。",
+    "safeMosaic": "真马赛克：将方块内所有像素替换为单一均值（可选色阶量化）。",
+    "safeNoMeta": "隐私保护：截图绝不上传，导出自动清除 EXIF/GPS 元数据。",
+    "shortcutsHint": "快捷键：Ctrl/⌘+Z 撤销 · Ctrl/⌘+Shift+Z 重做 · Ctrl/⌘+V 粘贴 · Ctrl/⌘+S 下载离线版。",
+    "backupTitle": "偏好设置备份（JSON）",
+    "backupHint": "仅备份工具参数，绝不保存任何截图。",
+    "exportPrefs": "导出 JSON",
+    "importPrefs": "导入 JSON",
+    "statusSample": "示例图 · {w}×{h} · {n} 处 · 无元数据",
+    "statusImage": "{w}×{h} · {n} 处 · 已清除元数据",
+    "statusResized": "已按比例缩放至 {w}×{h} 以保护移动设备内存。",
+    "clearedToast": "已清除所有标记（可撤销）。",
+    "sampleLoaded": "已载入示例截图。",
+    "savedToast": "已保存 {fmt}（已清除元数据）。",
+    "copiedToast": "已复制到剪贴板。",
+    "copyUnsupported": "无法直接复制图片，请改为保存。",
+    "pasteEmpty": "剪贴板中没有图片。",
+    "pasteTip": "请按 Ctrl+V / ⌘V 粘贴截图。",
+    "loadError": "无法读取此图片。",
+    "shareCopied": "已复制链接。",
+    "prefsExported": "已导出 JSON。",
+    "prefsImported": "已导入偏好。",
+    "prefsInvalid": "JSON 格式无效。"
+  },
+  "ja": {
+    "name": "日本語",
+    "appTitle": "スクショ黒塗りペン",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動",
+    "help": "使い方",
+    "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "feedback": "不具合報告・ご提案・リクエスト",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新のバージョンです。",
+    "updated": "次回起動時に新しいバージョンが適用されます。",
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。",
+    "dropPrompt": "画像をここにドロップ",
+    "comparing": "元画像を表示中",
+    "localOnly": "ローカル処理・送信なし",
+    "mosaicSafetyNote": "重要情報は「塗りつぶし」の使用をおすすめします。",
+    "modeLabel": "マスク種別",
+    "modeSolid": "塗りつぶし",
+    "modeMosaic": "モザイク",
+    "modeBrush": "太ペン",
+    "maskColor": "色",
+    "inkBlack": "黒",
+    "inkWhite": "白",
+    "mosaicSize": "ブロックサイズ",
+    "hardQuantize": "復元防止量子化",
+    "brushSize": "ペン太さ",
+    "undo": "戻す",
+    "redo": "やり直す",
+    "compare": "元画像確認",
+    "clear": "クリア",
+    "sourceLabel": "スクリーンショット",
+    "openImage": "開く",
+    "pasteImage": "貼付",
+    "loadSample": "サンプル",
+    "downloadImage": "保存",
+    "copyImage": "コピー",
+    "shareApp": "このツールを共有",
+    "whySafeTitle": "なぜ真のピクセル破壊？",
+    "whySafeBody": "半透明ペンやぼかしは復元可能です。本ツールは RGBA 画素を直接上書きし再エンコードします。",
+    "safeSolid": "塗りつぶし（最強）：不透明度100%で完全に上書き。",
+    "safeMosaic": "真モザイク：各ブロックを単一平均色（量子化可）に置換。",
+    "safeNoMeta": "画像は送信・保存されず、EXIF/GPS も除去して書き出します。",
+    "shortcutsHint": "Ctrl/⌘+Z 戻す · Ctrl/⌘+V 貼付 · Ctrl/⌘+S オフライン版保存",
+    "backupTitle": "設定バックアップ (JSON)",
+    "backupHint": "設定のみ保存されます。画像は含まれません。",
+    "exportPrefs": "JSON 書き出し",
+    "importPrefs": "JSON 読み込み",
+    "statusSample": "サンプル · {w}×{h} · {n} 件 · メタデータなし",
+    "statusImage": "{w}×{h} · {n} 件 · メタデータ除去済",
+    "statusResized": "メモリ保護のため {w}×{h} に縮小しました。",
+    "clearedToast": "すべて消去しました（元に戻せます）。",
+    "sampleLoaded": "サンプルを読み込みました。",
+    "savedToast": "{fmt} を保存しました。",
+    "copiedToast": "コピーしました。",
+    "copyUnsupported": "コピー非対応です。保存をご利用ください。",
+    "pasteEmpty": "クリップボードに画像がありません。",
+    "pasteTip": "Ctrl+V / ⌘V で貼り付けられます。",
+    "loadError": "画像を読み込めませんでした。",
+    "shareCopied": "リンクをコピーしました。",
+    "prefsExported": "設定を保存しました。",
+    "prefsImported": "設定を読み込みました。",
+    "prefsInvalid": "JSON が無効です。"
+  },
+  "ko": {
+    "name": "한국어",
+    "appTitle": "캡처 가리기 펜",
+    "pastTitle": "버전 기록",
+    "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기",
+    "savePast": "다운로드",
+    "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…",
+    "pastEmpty": "사용 가능한 이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어",
+    "auto": "자동",
+    "help": "도움말",
+    "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 탭하세요.",
+    "installAndroid": "Chrome에서 ⋮ 메뉴를 열고 설치 또는 홈 화면에 추가를 선택한 다음 화면 안내를 따르세요.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "feedback": "문제 신고 / 제안 / 새 앱 요청",
+    "checkUpdate": "업데이트 확인 및 설치",
+    "checking": "확인 중…",
+    "latest": "최신 버전입니다.",
+    "updated": "새 버전은 다음에 열 때 적용됩니다.",
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요.",
+    "dropPrompt": "이미지를 여기에 놓으세요",
+    "comparing": "원본 보기",
+    "localOnly": "로컬 전용 · 업로드 없음",
+    "mosaicSafetyNote": "중요 정보는 완전 가리기 사용을 권장합니다.",
+    "modeLabel": "가리기 모드",
+    "modeSolid": "단색",
+    "modeMosaic": "모자이크",
+    "modeBrush": "브러시",
+    "maskColor": "색상",
+    "inkBlack": "검정",
+    "inkWhite": "흰색",
+    "mosaicSize": "블록 크기",
+    "hardQuantize": "복원 방지 양자화",
+    "brushSize": "굵기",
+    "undo": "실행취소",
+    "redo": "다시실행",
+    "compare": "원본 비교",
+    "clear": "초기화",
+    "sourceLabel": "스크린샷",
+    "openImage": "열기",
+    "pasteImage": "붙여넣기",
+    "loadSample": "샘플",
+    "downloadImage": "저장",
+    "copyImage": "복사",
+    "shareApp": "도구 공유",
+    "whySafeTitle": "왜 픽셀 파괴인가요?",
+    "whySafeBody": "반투명 펜이나 흐림 효과는 복원될 수 있습니다. 이 도구는 RGBA 픽셀을 직접 덮어씁니다.",
+    "safeSolid": "단색 마스크(최강): 100% 불투명하게 완전 덮어쓰기.",
+    "safeMosaic": "모자이크: 블록 내 모든 픽셀을 단일 색상으로 치환.",
+    "safeNoMeta": "업로드 없이 기기에서 처리하며 EXIF/GPS를 제거합니다.",
+    "shortcutsHint": "Ctrl/⌘+Z 취소 · Ctrl/⌘+V 붙여넣기 · Ctrl/⌘+S 오프라인 저장",
+    "backupTitle": "설정 백업 (JSON)",
+    "backupHint": "도구 설정만 내보내며 이미지는 저장되지 않습니다.",
+    "exportPrefs": "JSON 내보내기",
+    "importPrefs": "JSON 가져오기",
+    "statusSample": "샘플 · {w}×{h} · {n}개 · 메타데이터 없음",
+    "statusImage": "{w}×{h} · {n}개 · 메타데이터 제거됨",
+    "statusResized": "메모리 보호를 위해 {w}×{h}로 조정했습니다.",
+    "clearedToast": "모두 지웠습니다.",
+    "sampleLoaded": "샘플을 불러왔습니다.",
+    "savedToast": "{fmt} 저장됨.",
+    "copiedToast": "복사됨.",
+    "copyUnsupported": "복사를 지원하지 않습니다. 저장해 주세요.",
+    "pasteEmpty": "클립보드에 이미지가 없습니다.",
+    "pasteTip": "Ctrl+V / ⌘V로 붙여넣으세요.",
+    "loadError": "이미지를 열 수 없습니다.",
+    "shareCopied": "링크가 복사되었습니다.",
+    "prefsExported": "설정 저장됨.",
+    "prefsImported": "설정 복원됨.",
+    "prefsInvalid": "잘못된 JSON입니다."
+  },
+  "es": {
+    "name": "Español",
+    "appTitle": "Lápiz de censura",
+    "pastTitle": "Historial de versiones",
+    "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir",
+    "savePast": "Descargar",
+    "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…",
+    "pastEmpty": "No hay versiones anteriores disponibles.",
+    "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ayuda",
+    "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre el menú ⋮, elige Instalar o Añadir a la pantalla de inicio y sigue las instrucciones.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "feedback": "Reportar problema / sugerencia / idea",
+    "checkUpdate": "Buscar e instalar actualizaciones",
+    "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.",
+    "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo.",
+    "dropPrompt": "Suelta la captura aquí",
+    "comparing": "Vista original",
+    "localOnly": "Solo local · Sin subir",
+    "mosaicSafetyNote": "Usa máscara sólida para datos críticos.",
+    "modeLabel": "Modo",
+    "modeSolid": "Sólido",
+    "modeMosaic": "Mosaico",
+    "modeBrush": "Pincel",
+    "maskColor": "Color",
+    "inkBlack": "Negro",
+    "inkWhite": "Blanco",
+    "mosaicSize": "Bloque",
+    "hardQuantize": "Cuantizar anti-recuperación",
+    "brushSize": "Grosor",
+    "undo": "Deshacer",
+    "redo": "Rehacer",
+    "compare": "Original",
+    "clear": "Borrar",
+    "sourceLabel": "Captura",
+    "openImage": "Abrir",
+    "pasteImage": "Pegar",
+    "loadSample": "Ejemplo",
+    "downloadImage": "Guardar",
+    "copyImage": "Copiar",
+    "shareApp": "Compartir",
+    "whySafeTitle": "Destrucción real de píxeles",
+    "whySafeBody": "Sobrescribe píxeles RGBA directamente y elimina metadatos EXIF/GPS al exportar.",
+    "safeSolid": "Máscara sólida: opaca al 100%, sin rastros.",
+    "safeMosaic": "Mosaico real: reemplaza cada bloque con un solo color.",
+    "safeNoMeta": "Todo ocurre en tu dispositivo, sin subidas.",
+    "shortcutsHint": "Ctrl/⌘+Z Deshacer · Ctrl/⌘+V Pegar · Ctrl/⌘+S HTML sin conexión",
+    "backupTitle": "Respaldo de ajustes (JSON)",
+    "backupHint": "Solo guarda preferencias; nunca imágenes.",
+    "exportPrefs": "Exportar JSON",
+    "importPrefs": "Importar JSON",
+    "statusSample": "Ejemplo · {w}×{h} · {n} marcas · Sin metadatos",
+    "statusImage": "{w}×{h} · {n} marcas · Metadatos eliminados",
+    "statusResized": "Ajustada a {w}×{h} para proteger memoria.",
+    "clearedToast": "Marcas borradas.",
+    "sampleLoaded": "Ejemplo cargado.",
+    "savedToast": "Guardado como {fmt}.",
+    "copiedToast": "Imagen copiada.",
+    "copyUnsupported": "Usa Guardar en este navegador.",
+    "pasteEmpty": "No hay imagen en el portapapeles.",
+    "pasteTip": "Pulsa Ctrl+V / ⌘V para pegar.",
+    "loadError": "No se pudo abrir la imagen.",
+    "shareCopied": "Enlace copiado.",
+    "prefsExported": "Ajustes exportados.",
+    "prefsImported": "Ajustes importados.",
+    "prefsInvalid": "JSON inválido."
+  },
+  "pt": {
+    "name": "Português",
+    "appTitle": "Caneta de tarja",
+    "pastTitle": "Histórico de versões",
+    "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir",
+    "savePast": "Baixar",
+    "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…",
+    "pastEmpty": "Não há versões anteriores disponíveis.",
+    "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ajuda",
+    "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.",
+    "installAndroid": "No Chrome, abra o menu ⋮, escolha Instalar ou Adicionar à tela inicial e siga as instruções.",
+    "download": "Baixar HTML para uso offline",
+    "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o aplicativo instalado, toque em “Verificar e instalar atualizações”. A nova versão será usada na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o aplicativo instalado. Baixe o arquivo novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo com internet. Baixe-o novamente para obter uma versão mais recente.",
+    "author": "TaiOne soa como Taiwan. Se você gostar destas pequenas ferramentas, espero que goste um pouquinho mais de Taiwan também.",
+    "feedback": "Relatar problema / sugestão / ideia",
+    "checkUpdate": "Verificar e instalar atualizações",
+    "checking": "Verificando…",
+    "latest": "Você já tem a versão mais recente.",
+    "updated": "A nova versão será aplicada na próxima vez que abrir o app.",
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente.",
+    "dropPrompt": "Solte a imagem aqui",
+    "comparing": "Original",
+    "localOnly": "Local · Sem envio",
+    "mosaicSafetyNote": "Use tarja sólida para segredos críticos.",
+    "modeLabel": "Modo",
+    "modeSolid": "Sólido",
+    "modeMosaic": "Mosaico",
+    "modeBrush": "Pincel",
+    "maskColor": "Cor",
+    "inkBlack": "Preto",
+    "inkWhite": "Branco",
+    "mosaicSize": "Bloco",
+    "hardQuantize": "Quantização anti-recuperação",
+    "brushSize": "Largura",
+    "undo": "Desfazer",
+    "redo": "Refazer",
+    "compare": "Original",
+    "clear": "Limpar",
+    "sourceLabel": "Imagem",
+    "openImage": "Abrir",
+    "pasteImage": "Colar",
+    "loadSample": "Exemplo",
+    "downloadImage": "Salvar",
+    "copyImage": "Copiar",
+    "shareApp": "Compartilhar",
+    "whySafeTitle": "Destruição real de pixels",
+    "whySafeBody": "Sobrescreve pixels RGBA e remove metadados EXIF/GPS ao salvar.",
+    "safeSolid": "Sólido: 100% opaco sem transparência.",
+    "safeMosaic": "Mosaico: substitui blocos por cor média única.",
+    "safeNoMeta": "Sem upload; tudo processado no navegador.",
+    "shortcutsHint": "Ctrl/⌘+Z Desfazer · Ctrl/⌘+V Colar · Ctrl/⌘+S HTML offline",
+    "backupTitle": "Backup de preferências (JSON)",
+    "backupHint": "Apenas preferências; imagens nunca são salvas.",
+    "exportPrefs": "Exportar JSON",
+    "importPrefs": "Importar JSON",
+    "statusSample": "Exemplo · {w}×{h} · {n} marcas · Sem metadados",
+    "statusImage": "{w}×{h} · {n} marcas · Metadados removidos",
+    "statusResized": "Redimensionada para {w}×{h}.",
+    "clearedToast": "Marcas limpas.",
+    "sampleLoaded": "Exemplo carregado.",
+    "savedToast": "Salvo em {fmt}.",
+    "copiedToast": "Copiado.",
+    "copyUnsupported": "Use Salvar neste navegador.",
+    "pasteEmpty": "Nenhuma imagem copiada.",
+    "pasteTip": "Use Ctrl+V / ⌘V para colar.",
+    "loadError": "Erro ao abrir imagem.",
+    "shareCopied": "Link copiado.",
+    "prefsExported": "Preferências exportadas.",
+    "prefsImported": "Preferências restauradas.",
+    "prefsInvalid": "JSON inválido."
+  },
+  "fr": {
+    "name": "Français",
+    "appTitle": "Stylo de masquage",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "feedback": "Signaler un bug / suggestion / idée",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez.",
+    "dropPrompt": "Déposez la capture ici",
+    "comparing": "Original",
+    "localOnly": "Local · Sans envoi",
+    "mosaicSafetyNote": "Utilisez un masque opaque pour les secrets critiques.",
+    "modeLabel": "Mode",
+    "modeSolid": "Opaque",
+    "modeMosaic": "Mosaïque",
+    "modeBrush": "Pinceau",
+    "maskColor": "Encre",
+    "inkBlack": "Noir",
+    "inkWhite": "Blanc",
+    "mosaicSize": "Blocs",
+    "hardQuantize": "Quantification sûre",
+    "brushSize": "Épaisseur",
+    "undo": "Annuler",
+    "redo": "Rétablir",
+    "compare": "Original",
+    "clear": "Effacer",
+    "sourceLabel": "Capture",
+    "openImage": "Ouvrir",
+    "pasteImage": "Coller",
+    "loadSample": "Exemple",
+    "downloadImage": "Enregistrer",
+    "copyImage": "Copier",
+    "shareApp": "Partager",
+    "whySafeTitle": "Destruction réelle des pixels",
+    "whySafeBody": "Écrase directement les pixels RGBA et supprime les métadonnées EXIF/GPS.",
+    "safeSolid": "Opaque : 100 % couvrant, sans transparence.",
+    "safeMosaic": "Mosaïque : remplace chaque bloc par une couleur unique.",
+    "safeNoMeta": "Traitement 100 % local, aucun envoi.",
+    "shortcutsHint": "Ctrl/⌘+Z Annuler · Ctrl/⌘+V Coller · Ctrl/⌘+S HTML hors ligne",
+    "backupTitle": "Sauvegarde des réglages (JSON)",
+    "backupHint": "Uniquement les préférences, jamais vos images.",
+    "exportPrefs": "Exporter JSON",
+    "importPrefs": "Importer JSON",
+    "statusSample": "Exemple · {w}×{h} · {n} zones · Sans EXIF",
+    "statusImage": "{w}×{h} · {n} zones · EXIF supprimé",
+    "statusResized": "Redimensionnée à {w}×{h}.",
+    "clearedToast": "Zones effacées.",
+    "sampleLoaded": "Exemple chargé.",
+    "savedToast": "Enregistré ({fmt}).",
+    "copiedToast": "Copié.",
+    "copyUnsupported": "Utilisez Enregistrer.",
+    "pasteEmpty": "Aucune image trouvée.",
+    "pasteTip": "Appuyez sur Ctrl+V / ⌘V.",
+    "loadError": "Impossible d’ouvrir l’image.",
+    "shareCopied": "Lien copié.",
+    "prefsExported": "Réglages exportés.",
+    "prefsImported": "Réglages importés.",
+    "prefsInvalid": "JSON invalide."
+  },
+  "de": {
+    "name": "Deutsch",
+    "appTitle": "Schwärzungsstift",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen",
+    "savePast": "Herunterladen",
+    "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…",
+    "pastEmpty": "Keine älteren Versionen verfügbar.",
+    "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "installApple": "In Safari auf Teilen → Zum Home-Bildschirm → Hinzufügen tippen.",
+    "installAndroid": "Öffne in Chrome das Menü ⋮, wähle „Installieren“ oder „Zum Startbildschirm hinzufügen“ und folge den Anweisungen.",
+    "download": "HTML für die Offline-Nutzung laden",
+    "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "feedback": "Problem melden / Vorschlag / Wunsch",
+    "checkUpdate": "Updates suchen und installieren",
+    "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.",
+    "updated": "Das Update wird beim nächsten Öffnen wirksam.",
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+    "dropPrompt": "Screenshot hier ablegen",
+    "comparing": "Originalansicht",
+    "localOnly": "Lokal · Kein Upload",
+    "mosaicSafetyNote": "Für vertrauliche Daten Vollfläche verwenden.",
+    "modeLabel": "Abdeckmodus",
+    "modeSolid": "Vollfläche",
+    "modeMosaic": "Mosaik",
+    "modeBrush": "Pinsel",
+    "maskColor": "Farbe",
+    "inkBlack": "Schwarz",
+    "inkWhite": "Weiß",
+    "mosaicSize": "Blockgröße",
+    "hardQuantize": "Wiederherstellungsschutz",
+    "brushSize": "Pinselbreite",
+    "undo": "Zurück",
+    "redo": "Vorwärts",
+    "compare": "Original",
+    "clear": "Löschen",
+    "sourceLabel": "Screenshot",
+    "openImage": "Öffnen",
+    "pasteImage": "Einfügen",
+    "loadSample": "Beispiel",
+    "downloadImage": "Speichern",
+    "copyImage": "Kopieren",
+    "shareApp": "Teilen",
+    "whySafeTitle": "Echte Pixelzerstörung",
+    "whySafeBody": "Überschreibt RGBA-Pixel direkt und entfernt EXIF/GPS-Metadaten beim Speichern.",
+    "safeSolid": "Vollfläche: 100 % deckend, ohne Transparenz.",
+    "safeMosaic": "Mosaik: ersetzt Blöcke durch einen einheitlichen Farbwert.",
+    "safeNoMeta": "Kein Upload – alles bleibt auf deinem Gerät.",
+    "shortcutsHint": "Strg/⌘+Z Rückgängig · Strg/⌘+V Einfügen · Strg/⌘+S Offline-HTML",
+    "backupTitle": "Einstellungen sichern (JSON)",
+    "backupHint": "Nur Werkzeugeinstellungen, niemals Screenshots.",
+    "exportPrefs": "JSON exportieren",
+    "importPrefs": "JSON importieren",
+    "statusSample": "Beispiel · {w}×{h} · {n} Stellen · Ohne EXIF",
+    "statusImage": "{w}×{h} · {n} Stellen · EXIF entfernt",
+    "statusResized": "Auf {w}×{h} skaliert.",
+    "clearedToast": "Markierungen gelöscht.",
+    "sampleLoaded": "Beispiel geladen.",
+    "savedToast": "{fmt} gespeichert.",
+    "copiedToast": "Kopiert.",
+    "copyUnsupported": "Bitte stattdessen Speichern wählen.",
+    "pasteEmpty": "Kein Bild in der Zwischenablage.",
+    "pasteTip": "Strg+V / ⌘V zum Einfügen.",
+    "loadError": "Bild konnte nicht geöffnet werden.",
+    "shareCopied": "Link kopiert.",
+    "prefsExported": "Einstellungen exportiert.",
+    "prefsImported": "Einstellungen geladen.",
+    "prefsInvalid": "Ungültiges JSON."
+  },
+  "it": {
+    "name": "Italiano",
+    "appTitle": "Penna oscurante",
+    "pastTitle": "Cronologia versioni",
+    "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in una nuova scheda con impostazioni separate o scarica il file HTML. La versione attuale non cambia.",
+    "openPast": "Apri",
+    "savePast": "Scarica",
+    "pastAll": "Mostra tutte le versioni",
+    "pastLoading": "Caricamento…",
+    "pastEmpty": "Nessuna versione precedente disponibile.",
+    "pastUnavailable": "Controlla la connessione e riapri la cronologia.",
+    "language": "Lingua",
+    "auto": "Automatica",
+    "help": "Guida",
+    "close": "Chiudi",
+    "installApple": "In Safari tocca Condividi → Aggiungi alla schermata Home → Aggiungi.",
+    "installAndroid": "In Chrome, apri il menu ⋮, scegli Installa o Aggiungi a schermata Home e segui le istruzioni.",
+    "download": "Scarica HTML per l’uso offline",
+    "browserUpdates": "Il browser cerca aggiornamenti a ogni apertura.",
+    "updates": "Per aggiornare l’app installata, seleziona «Cerca e installa aggiornamenti». La nuova versione sarà attiva alla prossima apertura.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata. Scarica di nuovo il file dopo l’aggiornamento.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo, nemmeno online. Scaricalo di nuovo per ottenere una versione più recente.",
+    "author": "TaiOne suona come Taiwan. Se questi piccoli strumenti ti piacciono, spero che ti facciano amare un po’ di più anche Taiwan.",
+    "feedback": "Segnala problema / suggerimento / idea",
+    "checkUpdate": "Cerca e installa aggiornamenti",
+    "checking": "Verifica in corso…",
+    "latest": "Hai già la versione più recente.",
+    "updated": "L’aggiornamento sarà applicato alla prossima apertura.",
+    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova.",
+    "dropPrompt": "Rilascia lo screenshot qui",
+    "comparing": "Originale",
+    "localOnly": "Locale · Zero upload",
+    "mosaicSafetyNote": "Usa copertura solida per dati sensibili.",
+    "modeLabel": "Modalità",
+    "modeSolid": "Solido",
+    "modeMosaic": "Mosaico",
+    "modeBrush": "Pennello",
+    "maskColor": "Colore",
+    "inkBlack": "Nero",
+    "inkWhite": "Bianco",
+    "mosaicSize": "Blocco",
+    "hardQuantize": "Quantizzazione anti-recupero",
+    "brushSize": "Spessore",
+    "undo": "Annulla",
+    "redo": "Ripristina",
+    "compare": "Originale",
+    "clear": "Azzera",
+    "sourceLabel": "Immagine",
+    "openImage": "Apri",
+    "pasteImage": "Incolla",
+    "loadSample": "Esempio",
+    "downloadImage": "Salva",
+    "copyImage": "Copia",
+    "shareApp": "Condividi",
+    "whySafeTitle": "Distruzione reale dei pixel",
+    "whySafeBody": "Sovrascrive i pixel RGBA e rimuove i metadati EXIF/GPS.",
+    "safeSolid": "Solido: 100% opaco.",
+    "safeMosaic": "Mosaico: media per blocco senza sfocature reversibili.",
+    "safeNoMeta": "Nessun caricamento esterno.",
+    "shortcutsHint": "Ctrl/⌘+Z Annulla · Ctrl/⌘+V Incolla · Ctrl/⌘+S HTML offline",
+    "backupTitle": "Backup preferenze (JSON)",
+    "backupHint": "Solo preferenze, mai le immagini.",
+    "exportPrefs": "Esporta JSON",
+    "importPrefs": "Importa JSON",
+    "statusSample": "Esempio · {w}×{h} · {n} aree · Senza metadati",
+    "statusImage": "{w}×{h} · {n} aree · Metadati rimossi",
+    "statusResized": "Ridimensionata a {w}×{h}.",
+    "clearedToast": "Aree cancellate.",
+    "sampleLoaded": "Esempio caricato.",
+    "savedToast": "Salvata in {fmt}.",
+    "copiedToast": "Copiata.",
+    "copyUnsupported": "Usa Salva.",
+    "pasteEmpty": "Nessuna immagine negli appunti.",
+    "pasteTip": "Premi Ctrl+V / ⌘V.",
+    "loadError": "Impossibile aprire il file.",
+    "shareCopied": "Link copiato.",
+    "prefsExported": "Esportato.",
+    "prefsImported": "Importato.",
+    "prefsInvalid": "JSON non valido."
+  },
+  "ru": {
+    "name": "Русский",
+    "appTitle": "Затемнение скриншотов",
+    "pastTitle": "История версий",
+    "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте версию без автообновлений в новой вкладке с отдельными настройками или скачайте HTML-файл. Текущая версия не изменится.",
+    "openPast": "Открыть",
+    "savePast": "Скачать",
+    "pastAll": "Все версии",
+    "pastLoading": "Загрузка…",
+    "pastEmpty": "Нет доступных предыдущих версий.",
+    "pastUnavailable": "Проверьте подключение и снова откройте историю версий.",
+    "language": "Язык",
+    "auto": "Автоматически",
+    "help": "Справка",
+    "close": "Закрыть",
+    "installApple": "В Safari нажмите «Поделиться» → «На экран Домой» → «Добавить».",
+    "installAndroid": "В Chrome откройте меню ⋮, выберите «Установить» или «Добавить на главный экран» и следуйте инструкциям.",
+    "download": "Скачать HTML для работы офлайн",
+    "browserUpdates": "При каждом открытии браузер проверяет обновления.",
+    "updates": "Чтобы обновить установленное приложение, нажмите «Проверить и установить обновления». Новая версия откроется при следующем запуске.",
+    "downloadHelp": "Сохраните текущую версию в автономный HTML-файл. Скачивание не обновляет установленное приложение. После обновления скачайте файл снова.",
+    "fixedVersion": "HTML-файл не обновляется автоматически даже при подключении к интернету. Чтобы получить новую версию, скачайте файл ещё раз.",
+    "author": "TaiOne созвучно слову «Тайвань». Надеюсь, если вам понравятся эти маленькие инструменты, Тайвань тоже станет вам чуточку ближе.",
+    "feedback": "Сообщить о проблеме / идея / пожелание",
+    "checkUpdate": "Проверить и установить обновления",
+    "checking": "Проверка…",
+    "latest": "У вас последняя версия.",
+    "updated": "Новая версия будет доступна при следующем запуске.",
+    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку.",
+    "dropPrompt": "Перетащите скриншот сюда",
+    "comparing": "Оригинал",
+    "localOnly": "Локально · Без загрузки",
+    "mosaicSafetyNote": "Для секретных данных выберите сплошную заливку.",
+    "modeLabel": "Режим",
+    "modeSolid": "Заливка",
+    "modeMosaic": "Мозаика",
+    "modeBrush": "Кисть",
+    "maskColor": "Цвет",
+    "inkBlack": "Чёрный",
+    "inkWhite": "Белый",
+    "mosaicSize": "Блок",
+    "hardQuantize": "Защита квантованием",
+    "brushSize": "Толщина",
+    "undo": "Отмена",
+    "redo": "Повтор",
+    "compare": "Оригинал",
+    "clear": "Сброс",
+    "sourceLabel": "Скриншот",
+    "openImage": "Открыть",
+    "pasteImage": "Вставить",
+    "loadSample": "Пример",
+    "downloadImage": "Сохранить",
+    "copyImage": "Копировать",
+    "shareApp": "Поделиться",
+    "whySafeTitle": "Настоящее удаление пикселей",
+    "whySafeBody": "Перезаписывает пиксели RGBA и удаляет метаданные EXIF/GPS.",
+    "safeSolid": "Сплошная заливка: 100% непрозрачность.",
+    "safeMosaic": "Мозаика: один цвет на блок.",
+    "safeNoMeta": "Без отправки файлов на сервер.",
+    "shortcutsHint": "Ctrl/⌘+Z Отмена · Ctrl/⌘+V Вставить · Ctrl/⌘+S Офлайн HTML",
+    "backupTitle": "Резервная копия настроек (JSON)",
+    "backupHint": "Только настройки, без изображений.",
+    "exportPrefs": "Экспорт JSON",
+    "importPrefs": "Импорт JSON",
+    "statusSample": "Пример · {w}×{h} · {n} зон · Без EXIF",
+    "statusImage": "{w}×{h} · {n} зон · EXIF удалён",
+    "statusResized": "Уменьшено до {w}×{h}.",
+    "clearedToast": "Очищено.",
+    "sampleLoaded": "Пример загружен.",
+    "savedToast": "Сохранено ({fmt}).",
+    "copiedToast": "Скопировано.",
+    "copyUnsupported": "Используйте Сохранить.",
+    "pasteEmpty": "Изображение не найдено.",
+    "pasteTip": "Нажмите Ctrl+V / ⌘V.",
+    "loadError": "Ошибка открытия файла.",
+    "shareCopied": "Ссылка скопирована.",
+    "prefsExported": "Экспортировано.",
+    "prefsImported": "Импортировано.",
+    "prefsInvalid": "Неверный JSON."
+  },
+  "tr": {
+    "name": "Türkçe",
+    "appTitle": "Ekran Sansür Kalemi",
+    "pastTitle": "Sürüm geçmişi",
+    "pastCurrent": "Geçerli sürüm",
+    "pastHint": "Ayarları ayrı tutulan sabit bir sürümü yeni sekmede açın veya HTML dosyasını indirin. Geçerli sürüm değişmez.",
+    "openPast": "Aç",
+    "savePast": "İndir",
+    "pastAll": "Tüm sürümleri göster",
+    "pastLoading": "Yükleniyor…",
+    "pastEmpty": "Önceki sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip sürüm geçmişini yeniden açın.",
+    "language": "Dil",
+    "auto": "Otomatik",
+    "help": "Yardım",
+    "close": "Kapat",
+    "installApple": "Safari’de Paylaş → Ana Ekrana Ekle → Ekle seçeneklerine dokunun.",
+    "installAndroid": "Chrome’da ⋮ menüsünü açın, Yükle veya Ana ekrana ekle seçeneğine dokunun ve talimatları izleyin.",
+    "download": "Çevrimdışı HTML dosyasını indir",
+    "browserUpdates": "Tarayıcı her açılışta güncellemeleri denetler.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeleri denetle ve yükle” seçeneğine dokunun. Yeni sürüm bir sonraki açılışta etkinleşir.",
+    "downloadHelp": "Geçerli sürümü çevrimdışı HTML olarak kaydeder. Yüklü uygulama güncellenmez. Güncellemeden sonra dosyayı yeniden indirin.",
+    "fixedVersion": "HTML dosyası internete bağlıyken bile otomatik olarak güncellenmez. Yeni sürüm için dosyayı yeniden indirin.",
+    "author": "TaiOne, Tayvan gibi okunuyor. Umarım bu küçük araçları beğenir ve Tayvan’ı da biraz daha seversiniz.",
+    "feedback": "Sorun bildir / öneri / yeni uygulama isteği",
+    "checkUpdate": "Güncellemeleri denetle ve yükle",
+    "checking": "Kontrol ediliyor…",
+    "latest": "Sürüm güncel.",
+    "updated": "Güncelleme bir sonraki açılışta uygulanacak.",
+    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin.",
+    "dropPrompt": "Görseli buraya bırakın",
+    "comparing": "Orijinal",
+    "localOnly": "Yerel · Yükleme yok",
+    "mosaicSafetyNote": "Kritik veriler için tam kapatma kullanın.",
+    "modeLabel": "Mod",
+    "modeSolid": "Tam kapat",
+    "modeMosaic": "Mozaik",
+    "modeBrush": "Fırça",
+    "maskColor": "Renk",
+    "inkBlack": "Siyah",
+    "inkWhite": "Beyaz",
+    "mosaicSize": "Blok",
+    "hardQuantize": "Kurtarma önleyici",
+    "brushSize": "Kalınlık",
+    "undo": "Geri al",
+    "redo": "İleri al",
+    "compare": "Orijinal",
+    "clear": "Temizle",
+    "sourceLabel": "Görüntü",
+    "openImage": "Aç",
+    "pasteImage": "Yapıştır",
+    "loadSample": "Örnek",
+    "downloadImage": "Kaydet",
+    "copyImage": "Kopyala",
+    "shareApp": "Paylaş",
+    "whySafeTitle": "Gerçek piksel yok etme",
+    "whySafeBody": "RGBA piksellerini doğrudan ezer ve EXIF/GPS bilgilerini siler.",
+    "safeSolid": "Tam kapatma: %100 opak.",
+    "safeMosaic": "Mozaik: her blok tek renkle değişir.",
+    "safeNoMeta": "Yalnızca tarayıcınızda çalışır.",
+    "shortcutsHint": "Ctrl/⌘+Z Geri al · Ctrl/⌘+V Yapıştır · Ctrl/⌘+S HTML",
+    "backupTitle": "Tercih yedeği (JSON)",
+    "backupHint": "Yalnızca ayarlar kaydedilir.",
+    "exportPrefs": "JSON dışa aktar",
+    "importPrefs": "JSON içe aktar",
+    "statusSample": "Örnek · {w}×{h} · {n} alan",
+    "statusImage": "{w}×{h} · {n} alan · EXIF silindi",
+    "statusResized": "{w}×{h} boyutuna küçültüldü.",
+    "clearedToast": "Temizlendi.",
+    "sampleLoaded": "Örnek yüklendi.",
+    "savedToast": "{fmt} kaydedildi.",
+    "copiedToast": "Kopyalandı.",
+    "copyUnsupported": "Kaydet’i kullanın.",
+    "pasteEmpty": "Panoda görsel yok.",
+    "pasteTip": "Ctrl+V / ⌘V ile yapıştırın.",
+    "loadError": "Görsel açılamadı.",
+    "shareCopied": "Bağlantı kopyalandı.",
+    "prefsExported": "Dışa aktarıldı.",
+    "prefsImported": "İçe aktarıldı.",
+    "prefsInvalid": "Geçersiz JSON."
+  },
+  "ar": {
+    "name": "العربية",
+    "appTitle": "قلم طمس اللقطات",
+    "pastTitle": "سجل الإصدارات",
+    "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا بإعدادات مستقلة في علامة تبويب جديدة أو نزّل ملف HTML. لن يتغير الإصدار الحالي.",
+    "openPast": "فتح",
+    "savePast": "تنزيل",
+    "pastAll": "عرض كل الإصدارات",
+    "pastLoading": "جارٍ التحميل…",
+    "pastEmpty": "لا توجد إصدارات سابقة متاحة.",
+    "pastUnavailable": "تحقق من الاتصال بالإنترنت وافتح سجل الإصدارات مجددًا.",
+    "language": "اللغة",
+    "auto": "تلقائي",
+    "help": "المساعدة",
+    "close": "إغلاق",
+    "installApple": "في Safari اختر مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة.",
+    "installAndroid": "في Chrome، افتح قائمة ⋮ واختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»، ثم اتبع التعليمات.",
+    "download": "تنزيل ملف HTML للعمل دون اتصال",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند كل فتح.",
+    "updates": "لتحديث التطبيق المثبّت، اختر «التحقق من التحديثات وتثبيتها». يسري التحديث عند فتح التطبيق مجددًا.",
+    "downloadHelp": "احفظ الإصدار الحالي كملف HTML للاستخدام دون اتصال. لا يؤدي التنزيل إلى تحديث التطبيق المثبّت. نزّل الملف مجددًا بعد التحديث.",
+    "fixedVersion": "لا يتحدّث ملف HTML تلقائيًا حتى عند الاتصال بالإنترنت. نزّله مرة أخرى للحصول على إصدار أحدث.",
+    "author": "يُشبه نطق TaiOne اسم تايوان. إذا أعجبتك هذه الأدوات الصغيرة، فأتمنى أن تحبّ تايوان أكثر قليلًا أيضًا.",
+    "feedback": "الإبلاغ عن مشكلة / اقتراح / أمنية",
+    "checkUpdate": "التحقق من التحديثات وتثبيتها",
+    "checking": "جارٍ التحقّق…",
+    "latest": "لديك أحدث إصدار.",
+    "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.",
+    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا.",
+    "dropPrompt": "أفلت الصورة هنا",
+    "comparing": "عرض الأصل",
+    "localOnly": "محلي فقط · بلا رفع",
+    "mosaicSafetyNote": "استخدم التغطية الكاملة للبيانات الحساسة.",
+    "modeLabel": "الوضع",
+    "modeSolid": "تغطية كاملة",
+    "modeMosaic": "فسيفساء",
+    "modeBrush": "فرشاة",
+    "maskColor": "اللون",
+    "inkBlack": "أسود",
+    "inkWhite": "أبيض",
+    "mosaicSize": "حجم المربع",
+    "hardQuantize": "تكميم منع الاستعادة",
+    "brushSize": "سمك الفرشاة",
+    "undo": "تراجع",
+    "redo": "إعادة",
+    "compare": "الأصل",
+    "clear": "مسح",
+    "sourceLabel": "اللقطة",
+    "openImage": "فتح",
+    "pasteImage": "لصق",
+    "loadSample": "مثال",
+    "downloadImage": "حفظ",
+    "copyImage": "نسخ",
+    "shareApp": "مشاركة",
+    "whySafeTitle": "تدمير حقيقي للبكسلات",
+    "whySafeBody": "يستبدل بكسلات RGBA مباشرة ويزيل بيانات EXIF/GPS.",
+    "safeSolid": "تغطية كاملة معتمة 100%.",
+    "safeMosaic": "فسيفساء بلون واحد لكل مربع.",
+    "safeNoMeta": "المعالجة محلية بالكامل دون رفع.",
+    "shortcutsHint": "Ctrl/⌘+Z تراجع · Ctrl/⌘+V لصق · Ctrl/⌘+S HTML دون اتصال",
+    "backupTitle": "نسخ الإعدادات (JSON)",
+    "backupHint": "الإعدادات فقط دون الصور.",
+    "exportPrefs": "تصدير JSON",
+    "importPrefs": "استيراد JSON",
+    "statusSample": "مثال · {w}×{h} · {n} مناطق",
+    "statusImage": "{w}×{h} · {n} مناطق · أزيلت البيانات",
+    "statusResized": "تم تغيير الحجم إلى {w}×{h}.",
+    "clearedToast": "تم المسح.",
+    "sampleLoaded": "تم تحميل المثال.",
+    "savedToast": "تم الحفظ ({fmt}).",
+    "copiedToast": "تم النسخ.",
+    "copyUnsupported": "استخدم زر الحفظ.",
+    "pasteEmpty": "لا توجد صورة في الحافظة.",
+    "pasteTip": "اضغط Ctrl+V / ⌘V.",
+    "loadError": "تعذّر فتح الصورة.",
+    "shareCopied": "تم نسخ الرابط.",
+    "prefsExported": "تم التصدير.",
+    "prefsImported": "تم الاستيراد.",
+    "prefsInvalid": "ملف JSON غير صالح."
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "appTitle": "स्क्रीनशॉट ब्लैकआउट",
+    "pastTitle": "संस्करण इतिहास",
+    "pastCurrent": "मौजूदा संस्करण",
+    "pastHint": "अलग सेटिंग वाला पुराना संस्करण नए टैब में खोलें या HTML फ़ाइल डाउनलोड करें। यह अपने आप अपडेट नहीं होगा और मौजूदा संस्करण नहीं बदलेगा।",
+    "openPast": "खोलें",
+    "savePast": "डाउनलोड करें",
+    "pastAll": "सभी संस्करण दिखाएँ",
+    "pastLoading": "लोड हो रहा है…",
+    "pastEmpty": "कोई पुराना संस्करण उपलब्ध नहीं है।",
+    "pastUnavailable": "इंटरनेट कनेक्शन जाँचें और इतिहास फिर से खोलें।",
+    "language": "भाषा",
+    "auto": "स्वचालित",
+    "help": "सहायता",
+    "close": "बंद करें",
+    "installApple": "Safari में शेयर करें → होम स्क्रीन पर जोड़ें → जोड़ें पर टैप करें।",
+    "installAndroid": "Chrome में ⋮ मेन्यू खोलें, इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें और निर्देशों का पालन करें।",
+    "download": "ऑफ़लाइन इस्तेमाल के लिए HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र हर बार खोलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप को अपडेट करने के लिए “अपडेट देखें और इंस्टॉल करें” चुनें। अगली बार खोलने पर नया संस्करण चलेगा।",
+    "downloadHelp": "मौजूदा संस्करण को ऑफ़लाइन HTML फ़ाइल में सहेजें। डाउनलोड से इंस्टॉल किया गया ऐप अपडेट नहीं होगा। अपडेट के बाद फ़ाइल फिर डाउनलोड करें।",
+    "fixedVersion": "इंटरनेट से जुड़े होने पर भी HTML फ़ाइल अपने आप अपडेट नहीं होती। नए संस्करण के लिए इसे दोबारा डाउनलोड करें।",
+    "author": "TaiOne सुनने में ताइवान जैसा लगता है। उम्मीद है कि अगर आपको ये छोटे-छोटे टूल पसंद आएँ, तो ताइवान भी थोड़ा और प्यारा लगेगा।",
+    "feedback": "समस्या रिपोर्ट / सुझाव / नए ऐप का अनुरोध",
+    "checkUpdate": "अपडेट देखें और इंस्टॉल करें",
+    "checking": "जाँच जारी है…",
+    "latest": "आपके पास नवीनतम संस्करण है।",
+    "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।",
+    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।",
+    "dropPrompt": "स्क्रीनशॉट यहाँ छोड़ें",
+    "comparing": "मूल छवि",
+    "localOnly": "स्थानीय · बिना अपलोड",
+    "mosaicSafetyNote": "गोपनीय जानकारी के लिए ठोस मास्क चुनें।",
+    "modeLabel": "मोड",
+    "modeSolid": "ठोस",
+    "modeMosaic": "मोज़ेक",
+    "modeBrush": "ब्रश",
+    "maskColor": "रंग",
+    "inkBlack": "काला",
+    "inkWhite": "सफ़ेद",
+    "mosaicSize": "ब्लॉक",
+    "hardQuantize": "रिकवरी सुरक्षा",
+    "brushSize": "मोटाई",
+    "undo": "पूर्ववत",
+    "redo": "पुनः करें",
+    "compare": "मूल",
+    "clear": "साफ़",
+    "sourceLabel": "स्क्रीनशॉट",
+    "openImage": "खोलें",
+    "pasteImage": "पेस्ट",
+    "loadSample": "उदाहरण",
+    "downloadImage": "सहेजें",
+    "copyImage": "कॉपी",
+    "shareApp": "साझा करें",
+    "whySafeTitle": "असली पिक्सेल नष्ट करना",
+    "whySafeBody": "RGBA पिक्सेल को सीधे बदलता है और EXIF/GPS हटाता है।",
+    "safeSolid": "ठोस मास्क: 100% अपारदर्शी।",
+    "safeMosaic": "मोज़ेक: हर ब्लॉक एक रंग में बदलता है।",
+    "safeNoMeta": "सब कुछ आपके डिवाइस पर होता है।",
+    "shortcutsHint": "Ctrl/⌘+Z पूर्ववत · Ctrl/⌘+V पेस्ट · Ctrl/⌘+S HTML",
+    "backupTitle": "सेटिंग बैकअप (JSON)",
+    "backupHint": "केवल सेटिंग्स, छवियाँ नहीं।",
+    "exportPrefs": "JSON निर्यात",
+    "importPrefs": "JSON आयात",
+    "statusSample": "उदाहरण · {w}×{h} · {n} भाग",
+    "statusImage": "{w}×{h} · {n} भाग · मेटाडेटा हटाया",
+    "statusResized": "{w}×{h} किया गया।",
+    "clearedToast": "साफ़ किया गया।",
+    "sampleLoaded": "उदाहरण लोड हुआ।",
+    "savedToast": "{fmt} सहेजा गया।",
+    "copiedToast": "कॉपी किया गया।",
+    "copyUnsupported": "कृपया सहेजें का उपयोग करें।",
+    "pasteEmpty": "क्लिपबोर्ड में छवि नहीं है।",
+    "pasteTip": "Ctrl+V / ⌘V दबाएँ।",
+    "loadError": "छवि नहीं खुल सकी।",
+    "shareCopied": "लिंक कॉपी हुआ।",
+    "prefsExported": "निर्यात किया गया।",
+    "prefsImported": "आयात किया गया।",
+    "prefsInvalid": "अमान्य JSON।"
+  },
+  "bn": {
+    "name": "বাংলা",
+    "appTitle": "স্ক্রিনশট ব্ল্যাকআউট",
+    "pastTitle": "সংস্করণের ইতিহাস",
+    "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "আলাদা সেটিংসসহ পুরোনো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ফাইল ডাউনলোড করুন। এটি নিজে থেকে আপডেট হবে না এবং বর্তমান সংস্করণ বদলাবে না।",
+    "openPast": "খুলুন",
+    "savePast": "ডাউনলোড",
+    "pastAll": "সব সংস্করণ দেখুন",
+    "pastLoading": "লোড হচ্ছে…",
+    "pastEmpty": "কোনো পুরোনো সংস্করণ নেই।",
+    "pastUnavailable": "ইন্টারনেট সংযোগ দেখে আবার ইতিহাস খুলুন।",
+    "language": "ভাষা",
+    "auto": "স্বয়ংক্রিয়",
+    "help": "সহায়তা",
+    "close": "বন্ধ করুন",
+    "installApple": "Safari-তে শেয়ার → হোম স্ক্রিনে যোগ করুন → যোগ করুন চাপুন।",
+    "installAndroid": "Chrome-এ ⋮ মেনু খুলুন, ইনস্টল করুন বা হোম স্ক্রিনে যোগ করুন বেছে নিন এবং নির্দেশনা অনুসরণ করুন।",
+    "download": "অফলাইনে ব্যবহারের জন্য HTML ডাউনলোড করুন",
+    "browserUpdates": "ব্রাউজার প্রতিবার খোলার সময় আপডেট খোঁজে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট খুঁজুন ও ইনস্টল করুন” বেছে নিন। পরের বার খুললে নতুন সংস্করণ চালু হবে।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML ফাইল হিসেবে রাখুন। ডাউনলোড করলে ইনস্টল করা অ্যাপ আপডেট হয় না। আপডেটের পর আবার ডাউনলোড করুন।",
+    "fixedVersion": "ইন্টারনেট সংযোগ থাকলেও HTML ফাইল নিজে থেকে আপডেট হয় না। নতুন সংস্করণের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne নামটি শুনতে তাইওয়ানের মতো। আশা করি এই ছোট ছোট টুলগুলো আপনার ভালো লাগলে তাইওয়ানকেও আরেকটু বেশি ভালো লাগবে।",
+    "feedback": "সমস্যা জানান / পরামর্শ / নতুন অ্যাপের অনুরোধ",
+    "checkUpdate": "আপডেট খুঁজুন ও ইনস্টল করুন",
+    "checking": "যাচাই চলছে…",
+    "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।",
+    "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।",
+    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।",
+    "dropPrompt": "ছবি এখানে ছাড়ুন",
+    "comparing": "মূল ছবি",
+    "localOnly": "লোকাল · আপলোড নেই",
+    "mosaicSafetyNote": "গুরুত্বপূর্ণ তথ্যের জন্য সলিড মাস্ক ব্যবহার করুন।",
+    "modeLabel": "মোড",
+    "modeSolid": "সলিড",
+    "modeMosaic": "মোজাইক",
+    "modeBrush": "ব্রাশ",
+    "maskColor": "রং",
+    "inkBlack": "কালো",
+    "inkWhite": "সাদা",
+    "mosaicSize": "ব্লক",
+    "hardQuantize": "পুনরুদ্ধার প্রতিরোধ",
+    "brushSize": "পুরুত্ব",
+    "undo": "পূর্বাবস্থা",
+    "redo": "পুনরায়",
+    "compare": "মূল",
+    "clear": "মুছুন",
+    "sourceLabel": "ছবি",
+    "openImage": "খুলুন",
+    "pasteImage": "পেস্ট",
+    "loadSample": "নমুনা",
+    "downloadImage": "সংরক্ষণ",
+    "copyImage": "কপি",
+    "shareApp": "শেয়ার",
+    "whySafeTitle": "প্রকৃত পিক্সেল মুছে ফেলা",
+    "whySafeBody": "RGBA পিক্সেল সরাসরি বদলে দেয় এবং EXIF/GPS মুছে ফেলে।",
+    "safeSolid": "সলিড মাস্ক: ১০০% অস্বচ্ছ।",
+    "safeMosaic": "মোজাইক: প্রতিটি ব্লক একটি রঙে রূপান্তরিত হয়।",
+    "safeNoMeta": "কোনো আপলোড নেই।",
+    "shortcutsHint": "Ctrl/⌘+Z পূর্বাবস্থা · Ctrl/⌘+V পেস্ট · Ctrl/⌘+S HTML",
+    "backupTitle": "পছন্দ ব্যাকআপ (JSON)",
+    "backupHint": "শুধু পছন্দ, ছবি নয়।",
+    "exportPrefs": "JSON রপ্তানি",
+    "importPrefs": "JSON আমদানি",
+    "statusSample": "নমুনা · {w}×{h} · {n} টি",
+    "statusImage": "{w}×{h} · {n} টি · মেটাডেটা মুছেছে",
+    "statusResized": "{w}×{h} করা হয়েছে।",
+    "clearedToast": "মুছে ফেলা হয়েছে।",
+    "sampleLoaded": "নমুনা লোড হয়েছে।",
+    "savedToast": "{fmt} সংরক্ষিত।",
+    "copiedToast": "কপি হয়েছে।",
+    "copyUnsupported": "সংরক্ষণ বোতাম ব্যবহার করুন।",
+    "pasteEmpty": "ক্লিপবোর্ডে ছবি নেই।",
+    "pasteTip": "Ctrl+V / ⌘V চাপুন।",
+    "loadError": "ছবি খোলা যায়নি।",
+    "shareCopied": "লিংক কপি হয়েছে।",
+    "prefsExported": "রপ্তানি হয়েছে।",
+    "prefsImported": "আমদানি হয়েছে।",
+    "prefsInvalid": "অবৈধ JSON।"
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "appTitle": "Pena Sensor Layar",
+    "pastTitle": "Riwayat versi",
+    "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru dengan pengaturan terpisah atau unduh file HTML. Versi saat ini tidak berubah.",
+    "openPast": "Buka",
+    "savePast": "Unduh",
+    "pastAll": "Tampilkan semua versi",
+    "pastLoading": "Memuat…",
+    "pastEmpty": "Belum ada versi sebelumnya.",
+    "pastUnavailable": "Periksa koneksi internet dan buka kembali riwayat versi.",
+    "language": "Bahasa",
+    "auto": "Otomatis",
+    "help": "Bantuan",
+    "close": "Tutup",
+    "installApple": "Di Safari, ketuk Bagikan → Tambah ke Layar Utama → Tambah.",
+    "installAndroid": "Di Chrome, buka menu ⋮, pilih Instal atau Tambahkan ke layar utama, lalu ikuti petunjuknya.",
+    "download": "Unduh HTML untuk penggunaan offline",
+    "browserUpdates": "Browser memeriksa pembaruan setiap kali dibuka.",
+    "updates": "Untuk memperbarui aplikasi terinstal, pilih “Periksa dan instal pembaruan”. Versi baru berlaku saat aplikasi dibuka kembali.",
+    "downloadHelp": "Simpan versi saat ini sebagai HTML luring. Unduhan tidak memperbarui aplikasi terinstal. Unduh kembali setelah memperbarui aplikasi.",
+    "fixedVersion": "File HTML tidak diperbarui otomatis meskipun terhubung ke internet. Unduh lagi untuk mendapatkan versi yang lebih baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Jika Anda menyukai alat-alat kecil ini, semoga Anda juga makin menyukai Taiwan.",
+    "feedback": "Laporkan masalah / saran / ide aplikasi",
+    "checkUpdate": "Periksa dan instal pembaruan",
+    "checking": "Memeriksa…",
+    "latest": "Versi sudah terbaru.",
+    "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.",
+    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi.",
+    "dropPrompt": "Letakkan gambar di sini",
+    "comparing": "Asli",
+    "localOnly": "Lokal · Tanpa unggah",
+    "mosaicSafetyNote": "Gunakan blok solid untuk data penting.",
+    "modeLabel": "Mode",
+    "modeSolid": "Solid",
+    "modeMosaic": "Mosaik",
+    "modeBrush": "Kuas",
+    "maskColor": "Warna",
+    "inkBlack": "Hitam",
+    "inkWhite": "Putih",
+    "mosaicSize": "Blok",
+    "hardQuantize": "Kuantisasi aman",
+    "brushSize": "Ukuran",
+    "undo": "Urungkan",
+    "redo": "Ulangi",
+    "compare": "Asli",
+    "clear": "Hapus",
+    "sourceLabel": "Gambar",
+    "openImage": "Buka",
+    "pasteImage": "Tempel",
+    "loadSample": "Contoh",
+    "downloadImage": "Simpan",
+    "copyImage": "Salin",
+    "shareApp": "Bagikan",
+    "whySafeTitle": "Hapus piksel permanen",
+    "whySafeBody": "Menimpa piksel RGBA langsung dan menghapus metadata EXIF/GPS.",
+    "safeSolid": "Solid: 100% buram tanpa sisa.",
+    "safeMosaic": "Mosaik: satu warna rata-rata per blok.",
+    "safeNoMeta": "Diproses 100% lokal di perangkat.",
+    "shortcutsHint": "Ctrl/⌘+Z Urungkan · Ctrl/⌘+V Tempel · Ctrl/⌘+S HTML",
+    "backupTitle": "Cadangan preferensi (JSON)",
+    "backupHint": "Hanya preferensi, bukan gambar.",
+    "exportPrefs": "Ekspor JSON",
+    "importPrefs": "Impor JSON",
+    "statusSample": "Contoh · {w}×{h} · {n} area",
+    "statusImage": "{w}×{h} · {n} area · EXIF dihapus",
+    "statusResized": "Diubah ke {w}×{h}.",
+    "clearedToast": "Dihapus.",
+    "sampleLoaded": "Contoh dimuat.",
+    "savedToast": "Disimpan ({fmt}).",
+    "copiedToast": "Disalin.",
+    "copyUnsupported": "Gunakan tombol Simpan.",
+    "pasteEmpty": "Tidak ada gambar.",
+    "pasteTip": "Tekan Ctrl+V / ⌘V.",
+    "loadError": "Gagal membuka gambar.",
+    "shareCopied": "Tautan disalin.",
+    "prefsExported": "Diekspor.",
+    "prefsImported": "Diimpor.",
+    "prefsInvalid": "JSON tidak valid."
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "appTitle": "Bút che ảnh chụp",
+    "pastTitle": "Lịch sử phiên bản",
+    "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cố định trong thẻ mới với cài đặt riêng hoặc tải tệp HTML. Phiên bản hiện tại không thay đổi.",
+    "openPast": "Mở",
+    "savePast": "Tải xuống",
+    "pastAll": "Hiện tất cả phiên bản",
+    "pastLoading": "Đang tải…",
+    "pastEmpty": "Chưa có phiên bản cũ.",
+    "pastUnavailable": "Kiểm tra kết nối rồi mở lại lịch sử phiên bản.",
+    "language": "Ngôn ngữ",
+    "auto": "Tự động",
+    "help": "Hướng dẫn",
+    "close": "Đóng",
+    "installApple": "Trong Safari, chạm Chia sẻ → Thêm vào MH chính → Thêm.",
+    "installAndroid": "Trong Chrome, mở trình đơn ⋮, chọn Cài đặt hoặc Thêm vào màn hình chính rồi làm theo hướng dẫn.",
+    "download": "Tải tệp HTML dùng ngoại tuyến",
+    "browserUpdates": "Trình duyệt kiểm tra cập nhật mỗi khi mở.",
+    "updates": "Để cập nhật ứng dụng đã cài, chọn “Kiểm tra và cài đặt bản cập nhật”. Phiên bản mới có hiệu lực vào lần mở tiếp theo.",
+    "downloadHelp": "Lưu phiên bản hiện tại dưới dạng HTML ngoại tuyến. Việc tải xuống không cập nhật ứng dụng đã cài. Hãy tải lại tệp sau khi cập nhật.",
+    "fixedVersion": "Tệp HTML không tự cập nhật ngay cả khi có mạng. Hãy tải lại để dùng phiên bản mới hơn.",
+    "author": "TaiOne nghe gần giống Taiwan, tên tiếng Anh của Đài Loan. Nếu bạn thích những công cụ nhỏ này, hy vọng bạn cũng sẽ yêu Đài Loan thêm một chút.",
+    "feedback": "Báo lỗi / góp ý / đề xuất ứng dụng",
+    "checkUpdate": "Kiểm tra và cài đặt bản cập nhật",
+    "checking": "Đang kiểm tra…",
+    "latest": "Bạn đang dùng phiên bản mới nhất.",
+    "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.",
+    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại.",
+    "dropPrompt": "Thả ảnh chụp vào đây",
+    "comparing": "Ảnh gốc",
+    "localOnly": "Cục bộ · Không tải lên",
+    "mosaicSafetyNote": "Dùng che đặc cho thông tin tối mật.",
+    "modeLabel": "Chế độ",
+    "modeSolid": "Che đặc",
+    "modeMosaic": "Khảm ô",
+    "modeBrush": "Cọ vẽ",
+    "maskColor": "Màu",
+    "inkBlack": "Đen",
+    "inkWhite": "Trắng",
+    "mosaicSize": "Cỡ ô",
+    "hardQuantize": "Chống khôi phục",
+    "brushSize": "Cỡ nét",
+    "undo": "Hoàn tác",
+    "redo": "Làm lại",
+    "compare": "Ảnh gốc",
+    "clear": "Xóa",
+    "sourceLabel": "Ảnh",
+    "openImage": "Mở",
+    "pasteImage": "Dán",
+    "loadSample": "Mẫu",
+    "downloadImage": "Lưu",
+    "copyImage": "Sao chép",
+    "shareApp": "Chia sẻ",
+    "whySafeTitle": "Phá hủy điểm ảnh thật",
+    "whySafeBody": "Ghi đè trực tiếp điểm ảnh RGBA và xóa dữ liệu EXIF/GPS.",
+    "safeSolid": "Che đặc: mờ đục 100%.",
+    "safeMosaic": "Khảm ô: một màu duy nhất mỗi ô.",
+    "safeNoMeta": "Hoàn toàn trên thiết bị của bạn.",
+    "shortcutsHint": "Ctrl/⌘+Z Hoàn tác · Ctrl/⌘+V Dán · Ctrl/⌘+S HTML",
+    "backupTitle": "Sao lưu tùy chọn (JSON)",
+    "backupHint": "Chỉ lưu tùy chọn, không lưu ảnh.",
+    "exportPrefs": "Xuất JSON",
+    "importPrefs": "Nhập JSON",
+    "statusSample": "Mẫu · {w}×{h} · {n} vùng",
+    "statusImage": "{w}×{h} · {n} vùng · Đã xóa EXIF",
+    "statusResized": "Đã thu nhỏ về {w}×{h}.",
+    "clearedToast": "Đã xóa.",
+    "sampleLoaded": "Đã tải mẫu.",
+    "savedToast": "Đã lưu ({fmt}).",
+    "copiedToast": "Đã sao chép.",
+    "copyUnsupported": "Hãy dùng nút Lưu.",
+    "pasteEmpty": "Không có ảnh.",
+    "pasteTip": "Nhấn Ctrl+V / ⌘V.",
+    "loadError": "Không mở được ảnh.",
+    "shareCopied": "Đã sao chép liên kết.",
+    "prefsExported": "Đã xuất.",
+    "prefsImported": "Đã nhập.",
+    "prefsInvalid": "JSON không hợp lệ."
+  },
+  "th": {
+    "name": "ไทย",
+    "appTitle": "ปากกาปิดทับภาพ",
+    "pastTitle": "ประวัติเวอร์ชัน",
+    "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าที่ไม่อัปเดตอัตโนมัติในแท็บใหม่โดยแยกการตั้งค่า หรือดาวน์โหลดไฟล์ HTML เวอร์ชันปัจจุบันจะไม่เปลี่ยนแปลง",
+    "openPast": "เปิด",
+    "savePast": "ดาวน์โหลด",
+    "pastAll": "แสดงทุกเวอร์ชัน",
+    "pastLoading": "กำลังโหลด…",
+    "pastEmpty": "ไม่มีเวอร์ชันเก่าให้ใช้",
+    "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วเปิดประวัติเวอร์ชันอีกครั้ง",
+    "language": "ภาษา",
+    "auto": "อัตโนมัติ",
+    "help": "วิธีใช้",
+    "close": "ปิด",
+    "installApple": "ใน Safari แตะแชร์ → เพิ่มไปยังหน้าจอโฮม → เพิ่ม",
+    "installAndroid": "ใน Chrome ให้เปิดเมนู ⋮ เลือกติดตั้งหรือเพิ่มลงในหน้าจอหลัก แล้วทำตามคำแนะนำ",
+    "download": "ดาวน์โหลด HTML สำหรับใช้ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์จะตรวจสอบการอัปเดตทุกครั้งที่เปิด",
+    "updates": "หากต้องการอัปเดตแอปที่ติดตั้ง ให้เลือก “ตรวจสอบและติดตั้งการอัปเดต” เวอร์ชันใหม่จะมีผลเมื่อเปิดครั้งถัดไป",
+    "downloadHelp": "บันทึกเวอร์ชันปัจจุบันเป็นไฟล์ HTML ออฟไลน์ การดาวน์โหลดจะไม่อัปเดตแอปที่ติดตั้ง โปรดดาวน์โหลดไฟล์อีกครั้งหลังอัปเดต",
+    "fixedVersion": "ไฟล์ HTML จะไม่อัปเดตอัตโนมัติแม้จะเชื่อมต่ออินเทอร์เน็ต หากต้องการเวอร์ชันใหม่ ให้ดาวน์โหลดอีกครั้ง",
+    "author": "TaiOne ออกเสียงคล้ายกับคำว่าไต้หวัน ถ้าคุณชอบเครื่องมือเล็ก ๆ เหล่านี้ ก็หวังว่าคุณจะชอบไต้หวันมากขึ้นอีกนิดด้วย",
+    "feedback": "แจ้งปัญหา / ข้อเสนอแนะ / ขอแอปใหม่",
+    "checkUpdate": "ตรวจสอบและติดตั้งการอัปเดต",
+    "checking": "กำลังตรวจสอบ…",
+    "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว",
+    "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "dropPrompt": "วางภาพที่นี่",
+    "comparing": "ภาพต้นฉบับ",
+    "localOnly": "ในเครื่อง · ไม่อัปโหลด",
+    "mosaicSafetyNote": "ใช้แถบทึบสำหรับข้อมูลสำคัญมาก",
+    "modeLabel": "โหมด",
+    "modeSolid": "แถบทึบ",
+    "modeMosaic": "โมเสก",
+    "modeBrush": "แปรง",
+    "maskColor": "สี",
+    "inkBlack": "ดำ",
+    "inkWhite": "ขาว",
+    "mosaicSize": "ขนาดช่อง",
+    "hardQuantize": "ป้องกันการกู้คืน",
+    "brushSize": "ความหนา",
+    "undo": "เลิกทำ",
+    "redo": "ทำซ้ำ",
+    "compare": "ต้นฉบับ",
+    "clear": "ล้าง",
+    "sourceLabel": "รูปภาพ",
+    "openImage": "เปิด",
+    "pasteImage": "วาง",
+    "loadSample": "ตัวอย่าง",
+    "downloadImage": "บันทึก",
+    "copyImage": "คัดลอก",
+    "shareApp": "แชร์",
+    "whySafeTitle": "ทำลายพิกเซลจริง",
+    "whySafeBody": "เขียนทับพิกเซล RGBA โดยตรงและลบ EXIF/GPS",
+    "safeSolid": "แถบทึบ: ทึบแสง 100%",
+    "safeMosaic": "โมเสก: สีเดียวทั้งช่อง",
+    "safeNoMeta": "ประมวลผลในเครื่องเท่านั้น",
+    "shortcutsHint": "Ctrl/⌘+Z เลิกทำ · Ctrl/⌘+V วาง · Ctrl/⌘+S HTML",
+    "backupTitle": "สำรองการตั้งค่า (JSON)",
+    "backupHint": "เฉพาะการตั้งค่า ไม่รวมรูปภาพ",
+    "exportPrefs": "ส่งออก JSON",
+    "importPrefs": "นำเข้า JSON",
+    "statusSample": "ตัวอย่าง · {w}×{h} · {n} จุด",
+    "statusImage": "{w}×{h} · {n} จุด · ลบ EXIF แล้ว",
+    "statusResized": "ปรับขนาดเป็น {w}×{h}",
+    "clearedToast": "ล้างแล้ว",
+    "sampleLoaded": "โหลดตัวอย่างแล้ว",
+    "savedToast": "บันทึก {fmt} แล้ว",
+    "copiedToast": "คัดลอกแล้ว",
+    "copyUnsupported": "โปรดใช้ปุ่มบันทึก",
+    "pasteEmpty": "ไม่พบรูปในคลิปบอร์ด",
+    "pasteTip": "กด Ctrl+V / ⌘V",
+    "loadError": "เปิดรูปไม่สำเร็จ",
+    "shareCopied": "คัดลอกลิงก์แล้ว",
+    "prefsExported": "ส่งออกแล้ว",
+    "prefsImported": "นำเข้าแล้ว",
+    "prefsInvalid": "JSON ไม่ถูกต้อง"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans')) return 'zh-CN';
+    return parts.some(part => ['tw', 'hk', 'mo'].includes(part)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Pure pixel-destruction helpers (kept standalone so tests can import/evaluate them directly).
+const RedactCore = (() => {
+  const MAX_DIM = 2800;
+  const MAX_PIXELS = 6_000_000;
+
+  function fitSafeDimensions(width, height, maxDim = MAX_DIM, maxPixels = MAX_PIXELS) {
+    const w = Math.max(1, Math.round(width));
+    const h = Math.max(1, Math.round(height));
+    let scale = 1;
+    if (w > maxDim || h > maxDim) {
+      scale = Math.min(scale, maxDim / Math.max(w, h));
+    }
+    if (w * h * scale * scale > maxPixels) {
+      scale = Math.min(scale, Math.sqrt(maxPixels / (w * h)));
+    }
+    if (scale >= 1) return { width: w, height: h, resized: false };
+    return {
+      width: Math.max(1, Math.round(w * scale)),
+      height: Math.max(1, Math.round(h * scale)),
+      resized: true
+    };
+  }
+
+  function hexToRgb(hex) {
+    const clean = String(hex || '#000000').replace('#', '');
+    if (clean === 'ffffff' || clean === 'fff') return [255, 255, 255];
+    if (clean.length !== 6) return [0, 0, 0];
+    const n = parseInt(clean, 16);
+    if (!Number.isFinite(n)) return [0, 0, 0];
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  function normalizeRect(x1, y1, x2, y2, maxW, maxH) {
+    const left = Math.max(0, Math.min(maxW, Math.floor(Math.min(x1, x2))));
+    const top = Math.max(0, Math.min(maxH, Math.floor(Math.min(y1, y2))));
+    const right = Math.max(0, Math.min(maxW, Math.ceil(Math.max(x1, x2))));
+    const bottom = Math.max(0, Math.min(maxH, Math.ceil(Math.max(y1, y2))));
+    return { x: left, y: top, w: right - left, h: bottom - top };
+  }
+
+  function applySolidToImageData(data, imgW, imgH, rect, colorHex) {
+    const box = normalizeRect(rect.x, rect.y, rect.x + rect.w, rect.y + rect.h, imgW, imgH);
+    if (box.w <= 0 || box.h <= 0) return;
+    const [r, g, b] = hexToRgb(colorHex);
+    for (let y = box.y; y < box.y + box.h; y++) {
+      let idx = (y * imgW + box.x) * 4;
+      for (let x = box.x; x < box.x + box.w; x++) {
+        data[idx] = r;
+        data[idx + 1] = g;
+        data[idx + 2] = b;
+        data[idx + 3] = 255;
+        idx += 4;
+      }
+    }
+  }
+
+  function quantizeChannel(value, step, bias) {
+    // Keep neutral/white backgrounds neutral and avoid false color tinting
+    const shifted = Math.round((value + bias) / step) * step;
+    return Math.max(0, Math.min(255, shifted));
+  }
+
+  function blockHashBias(bx, by) {
+    const h = Math.sin(bx * 12.9898 + by * 78.233) * 43758.5453;
+    const frac = h - Math.floor(h);
+    return Math.round((frac - 0.5) * 10);
+  }
+
+  function applyMosaicToImageData(data, imgW, imgH, rect, blockSize = 16, hardQuantize = true) {
+    const box = normalizeRect(rect.x, rect.y, rect.x + rect.w, rect.y + rect.h, imgW, imgH);
+    if (box.w <= 0 || box.h <= 0) return;
+    const step = Math.max(6, Math.min(64, Math.round(blockSize)));
+    for (let by = box.y; by < box.y + box.h; by += step) {
+      const bh = Math.min(step, box.y + box.h - by);
+      for (let bx = box.x; bx < box.x + box.w; bx += step) {
+        const bw = Math.min(step, box.x + box.w - bx);
+        let rSum = 0, gSum = 0, bSum = 0, count = 0;
+        for (let y = by; y < by + bh; y++) {
+          let idx = (y * imgW + bx) * 4;
+          for (let x = bx; x < bx + bw; x++) {
+            const a = data[idx + 3] / 255;
+            rSum += data[idx] * a + 255 * (1 - a);
+            gSum += data[idx + 1] * a + 255 * (1 - a);
+            bSum += data[idx + 2] * a + 255 * (1 - a);
+            count++;
+            idx += 4;
+          }
+        }
+        if (!count) continue;
+        let r = Math.round(rSum / count);
+        let g = Math.round(gSum / count);
+        let b = Math.round(bSum / count);
+        if (hardQuantize) {
+          const isNearWhite = r >= 235 && g >= 235 && b >= 235;
+          const isNearBlack = r <= 20 && g <= 20 && b <= 20;
+          if (!isNearWhite && !isNearBlack) {
+            const bias = blockHashBias(bx, by);
+            r = quantizeChannel(r, 24, bias);
+            g = quantizeChannel(g, 24, bias);
+            b = quantizeChannel(b, 24, bias);
+          } else {
+            r = quantizeChannel(r, 16, 0);
+            g = quantizeChannel(g, 16, 0);
+            b = quantizeChannel(b, 16, 0);
+          }
+        }
+        for (let y = by; y < by + bh; y++) {
+          let idx = (y * imgW + bx) * 4;
+          for (let x = bx; x < bx + bw; x++) {
+            data[idx] = r;
+            data[idx + 1] = g;
+            data[idx + 2] = b;
+            data[idx + 3] = 255;
+            idx += 4;
+          }
+        }
+      }
+    }
+  }
+
+  function stampDisc(data, imgW, imgH, cx, cy, radius, r, g, b) {
+    const rInt = Math.ceil(radius);
+    const r2 = radius * radius;
+    const minY = Math.max(0, Math.floor(cy - rInt));
+    const maxY = Math.min(imgH - 1, Math.ceil(cy + rInt));
+    const minX = Math.max(0, Math.floor(cx - rInt));
+    const maxX = Math.min(imgW - 1, Math.ceil(cx + rInt));
+    for (let y = minY; y <= maxY; y++) {
+      const dy = y - cy;
+      let idx = (y * imgW + minX) * 4;
+      for (let x = minX; x <= maxX; x++) {
+        const dx = x - cx;
+        if (dx * dx + dy * dy <= r2) {
+          data[idx] = r;
+          data[idx + 1] = g;
+          data[idx + 2] = b;
+          data[idx + 3] = 255;
+        }
+        idx += 4;
+      }
+    }
+  }
+
+  function applyBrushToImageData(data, imgW, imgH, points, size, colorHex) {
+    if (!points || !points.length) return;
+    const radius = Math.max(4, Math.min(64, size / 2));
+    const [r, g, b] = hexToRgb(colorHex);
+    const spacing = Math.max(1, radius * 0.35);
+    stampDisc(data, imgW, imgH, points[0].x, points[0].y, radius, r, g, b);
+    for (let i = 1; i < points.length; i++) {
+      const p0 = points[i - 1];
+      const p1 = points[i];
+      const dist = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+      const steps = Math.max(1, Math.ceil(dist / spacing));
+      for (let s = 1; s <= steps; s++) {
+        const t = s / steps;
+        stampDisc(data, imgW, imgH, p0.x + (p1.x - p0.x) * t, p0.y + (p1.y - p0.y) * t, radius, r, g, b);
+      }
+    }
+  }
+
+  function applyOpToImageData(imgData, op) {
+    const { data, width, height } = imgData;
+    if (op.type === 'solid') {
+      applySolidToImageData(data, width, height, op, op.color);
+    } else if (op.type === 'mosaic') {
+      applyMosaicToImageData(data, width, height, op, op.blockSize, op.hardQuantize);
+    } else if (op.type === 'brush') {
+      applyBrushToImageData(data, width, height, op.points, op.size, op.color);
+    }
+  }
+
+  function sanitizePrefs(raw) {
+    const out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    if (['solid', 'mosaic', 'brush'].includes(raw.mode)) out.mode = raw.mode;
+    if (['#000000', '#ffffff'].includes(raw.color)) out.color = raw.color;
+    if (Number.isFinite(raw.mosaicSize)) out.mosaicSize = Math.max(8, Math.min(48, Math.round(raw.mosaicSize / 2) * 2));
+    if (Number.isFinite(raw.brushSize)) out.brushSize = Math.max(16, Math.min(80, Math.round(raw.brushSize / 2) * 2));
+    if (typeof raw.hardQuantize === 'boolean') out.hardQuantize = raw.hardQuantize;
+    if (['png', 'jpeg'].includes(raw.exportFormat)) out.exportFormat = raw.exportFormat;
+    return out;
+  }
+
+  return {
+    MAX_DIM,
+    MAX_PIXELS,
+    fitSafeDimensions,
+    normalizeRect,
+    applySolidToImageData,
+    applyMosaicToImageData,
+    applyBrushToImageData,
+    applyOpToImageData,
+    sanitizePrefs
+  };
+})();
+
+if (typeof module !== 'undefined') module.exports = { RedactCore };
+
+// Browser app wiring (skipped when evaluated in pure Node unit tests without window/document).
+if (typeof document !== 'undefined') {
+  const el = id => document.getElementById(id);
+  const langStorageKey = 'redaction-pen.language';
+  const prefsStorageKey = 'redaction-pen.prefs';
+
+  const language = el('language');
+  const dialog = document.querySelector('dialog');
+  const toast = el('toast');
+  const canvas = el('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const dropZone = el('dropZone');
+  const dragOverlay = el('dragOverlay');
+  const compareBadge = el('compareBadge');
+
+  const baseCanvas = document.createElement('canvas');
+  const baseCtx = baseCanvas.getContext('2d', { willReadFrequently: true });
+
+  let toastTimer = 0;
+  function showToast(message, durationMs = 2000) {
+    if (!toast) return;
+    clearTimeout(toastTimer);
+    toast.textContent = String(message ?? '');
+    if (typeof toast.showPopover === 'function') {
+      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+      try { toast.showPopover(); } catch {}
+    }
+    toast.classList.add('show');
+    toastTimer = setTimeout(() => {
+      toast.classList.remove('show');
+      if (typeof toast.hidePopover === 'function') {
+        try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+      }
+    }, durationMs);
+  }
+
+  // Preferences (never stores image data)
+  const prefs = {
+    mode: 'solid',
+    color: '#000000',
+    mosaicSize: 16,
+    brushSize: 32,
+    hardQuantize: true,
+    exportFormat: 'png'
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(prefsStorageKey) || 'null');
+    Object.assign(prefs, RedactCore.sanitizePrefs(saved));
+  } catch {}
+
+  function savePrefs() {
+    try {
+      localStorage.setItem(prefsStorageKey, JSON.stringify(prefs));
+    } catch {}
+  }
+
+  // Redaction state (ops array keeps Undo lightweight on iOS Safari)
+  let ops = [];
+  let redoStack = [];
+  let clearedBatch = null;
+  let isSample = true;
+  let comparing = false;
+  let activeDrag = null;
+  let currentLang = 'en';
+
+  // Expose ops globally for site.js canApplyUpdate()
+  window.ops = ops;
+
+  function syncOpsGlobal() {
+    window.ops = ops;
+  }
+
+  function hasUndoable() {
+    return ops.length > 0 || (clearedBatch !== null && clearedBatch.length > 0);
+  }
+
+  function currentMessages() {
+    return messages[currentLang] || messages.en;
+  }
+
+  function formatMsg(key, vars = {}) {
+    let text = currentMessages()[key] || messages.en[key] || key;
+    for (const [k, v] of Object.entries(vars)) {
+      text = text.replaceAll('{' + k + '}', String(v));
+    }
+    return text;
+  }
+
+  // Language setup
+  let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+  try { choice ||= matchLanguage(localStorage.getItem(langStorageKey)); } catch {}
+  el('version').textContent = RELEASE + ' · Beta';
+  language.add(new Option('', 'auto'));
+  for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+
+  function updateStatus() {
+    const key = isSample ? 'statusSample' : 'statusImage';
+    el('statusText').textContent = formatMsg(key, {
+      w: baseCanvas.width,
+      h: baseCanvas.height,
+      n: ops.length
+    });
+    const usesMosaic = ops.some(op => op.type === 'mosaic') || prefs.mode === 'mosaic';
+    el('mosaicHint').hidden = !usesMosaic;
+  }
+
+  function translate() {
+    const code = choice || detectLanguage(navigator.languages, navigator.language);
+    currentLang = code;
+    const t = messages[code];
+    document.documentElement.lang = code;
+    document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+    document.title = t.appTitle;
+    const metaTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (metaTitle) metaTitle.setAttribute('content', t.appTitle);
+    language.options[0].textContent = t.auto;
+    language.value = choice || 'auto';
+    for (const id of ['language', 'help', 'close']) {
+      if (el(id)) el(id).setAttribute('aria-label', t[id]);
+    }
+    for (const node of document.querySelectorAll('[data-text]')) {
+      const k = node.dataset.text;
+      if (t[k]) node.textContent = t[k];
+    }
+    const fb = el('feedback');
+    if (fb) {
+      const ver = typeof RELEASE === 'string' ? RELEASE : '';
+      const params = new URLSearchParams({ app: 'redaction-pen', v: ver, lang: code });
+      fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+    }
+    updateStatus();
+  }
+
+  language.onchange = () => {
+    choice = matchLanguage(language.value);
+    try {
+      if (choice) localStorage.setItem(langStorageKey, choice);
+      else localStorage.removeItem(langStorageKey);
+    } catch {}
+    if (location.protocol !== 'file:') {
+      const url = new URL(location.href);
+      url.searchParams.delete('lang');
+      history.replaceState(null, '', url);
+    }
+    translate();
+  };
+  window.addEventListener('languagechange', () => { if (!choice) translate(); });
+  el('help').onclick = () => dialog.showModal();
+
+  // Tool panel sync
+  function syncToolUI() {
+    for (const btn of document.querySelectorAll('.seg-btn')) {
+      const active = btn.dataset.mode === prefs.mode;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+    for (const btn of document.querySelectorAll('.swatch-btn')) {
+      const active = btn.dataset.color === prefs.color;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+    el('colorGroup').hidden = prefs.mode === 'mosaic';
+    el('mosaicGroup').hidden = prefs.mode !== 'mosaic';
+    el('brushGroup').hidden = prefs.mode !== 'brush';
+    el('mosaicSize').value = String(prefs.mosaicSize);
+    el('mosaicSizeOut').textContent = prefs.mosaicSize + ' px';
+    el('hardQuantize').checked = prefs.hardQuantize;
+    el('brushSize').value = String(prefs.brushSize);
+    el('brushSizeOut').textContent = prefs.brushSize + ' px';
+    el('exportFormat').value = prefs.exportFormat;
+    el('undo').disabled = !hasUndoable();
+    el('redo').disabled = redoStack.length === 0;
+    el('compare').disabled = ops.length === 0;
+    el('clear').disabled = ops.length === 0;
+    updateStatus();
+  }
+
+  function render() {
+    if (!baseCanvas.width || !baseCanvas.height) return;
+    if (canvas.width !== baseCanvas.width || canvas.height !== baseCanvas.height) {
+      canvas.width = baseCanvas.width;
+      canvas.height = baseCanvas.height;
+    }
+    ctx.drawImage(baseCanvas, 0, 0);
+    compareBadge.hidden = !comparing;
+    if (comparing) return;
+
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    for (const op of ops) {
+      RedactCore.applyOpToImageData(imgData, op);
+    }
+    if (activeDrag && activeDrag.kind === 'brush' && activeDrag.points.length) {
+      RedactCore.applyBrushToImageData(imgData.data, imgData.width, imgData.height, activeDrag.points, prefs.brushSize, prefs.color);
+    }
+    ctx.putImageData(imgData, 0, 0);
+
+    // Subtle live selection outline while dragging a solid or mosaic box
+    if (activeDrag && activeDrag.kind === 'rect') {
+      const box = RedactCore.normalizeRect(activeDrag.x0, activeDrag.y0, activeDrag.x1, activeDrag.y1, canvas.width, canvas.height);
+      if (box.w > 1 && box.h > 1) {
+        const previewData = ctx.getImageData(box.x, box.y, box.w, box.h);
+        if (prefs.mode === 'solid') {
+          RedactCore.applySolidToImageData(previewData.data, box.w, box.h, { x: 0, y: 0, w: box.w, h: box.h }, prefs.color);
+        } else {
+          RedactCore.applyMosaicToImageData(previewData.data, box.w, box.h, { x: 0, y: 0, w: box.w, h: box.h }, prefs.mosaicSize, prefs.hardQuantize);
+        }
+        ctx.putImageData(previewData, box.x, box.y);
+        ctx.save();
+        ctx.strokeStyle = '#2f5242';
+        ctx.lineWidth = Math.max(2, Math.round(canvas.width / 380));
+        ctx.setLineDash([8, 5]);
+        ctx.strokeRect(box.x + 1, box.y + 1, Math.max(0, box.w - 2), Math.max(0, box.h - 2));
+        ctx.restore();
+      }
+    }
+  }
+
+  // Generate clean synthetic screenshot sample (100% fictional data)
+  function drawRoundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  function loadSampleScreenshot(notify = false) {
+    const W = 960, H = 640;
+    baseCanvas.width = W;
+    baseCanvas.height = H;
+    const c = baseCtx;
+
+    // Subtle desk background
+    c.fillStyle = '#e9ecef';
+    c.fillRect(0, 0, W, H);
+
+    // Outer card
+    c.fillStyle = '#ffffff';
+    c.strokeStyle = '#d3d8de';
+    c.lineWidth = 2;
+    drawRoundRect(c, 52, 40, W - 104, H - 80, 20);
+    c.fill();
+    c.stroke();
+
+    // Window header bar
+    c.fillStyle = '#f6f7f9';
+    drawRoundRect(c, 53, 41, W - 106, 62, 19);
+    c.fill();
+    c.fillRect(53, 82, W - 106, 22);
+    c.fillStyle = '#e1e5ea';
+    c.fillRect(53, 103, W - 106, 1.5);
+
+    const dots = ['#d8dde3', '#cfd5dc', '#c6cdd5'];
+    dots.forEach((col, i) => {
+      c.fillStyle = col;
+      c.beginPath();
+      c.arc(88 + i * 24, 72, 6.5, 0, Math.PI * 2);
+      c.fill();
+    });
+
+    c.fillStyle = '#475059';
+    c.font = '600 18px system-ui, -apple-system, sans-serif';
+    c.textBaseline = 'middle';
+    c.fillText('Account Summary · Demo', 176, 72);
+
+    // Tag pill
+    c.fillStyle = '#edf3ef';
+    drawRoundRect(c, W - 266, 56, 184, 32, 16);
+    c.fill();
+    c.fillStyle = '#2f5242';
+    c.font = '600 13px system-ui, -apple-system, sans-serif';
+    c.fillText('DEMO DATA ONLY', W - 241, 72);
+
+    // Title block
+    c.fillStyle = '#1f252b';
+    c.font = '700 30px system-ui, -apple-system, sans-serif';
+    c.fillText('Transfer & API Receipt', 98, 158);
+    c.fillStyle = '#68737d';
+    c.font = '400 18px system-ui, -apple-system, sans-serif';
+    c.fillText('Drag across any row below to redact with true pixel destruction.', 98, 196);
+
+    // Rows of fictional sensitive data
+    const rows = [
+      { label: 'Email', value: 'alex.chen@example.test', bg: '#f8f9fa' },
+      { label: 'Phone', value: '+886 900-000-000', bg: '#ffffff' },
+      { label: 'Card', value: '0000  0000  0000  4242', bg: '#f8f9fa' },
+      { label: 'Order ID', value: 'ORD-DEMO-0000-9981', bg: '#ffffff' },
+      { label: 'API Token', value: 'sk_demo_EXAMPLE_ONLY_NOT_REAL', bg: '#f8f9fa', mono: true }
+    ];
+
+    let ry = 222;
+    rows.forEach(row => {
+      c.fillStyle = row.bg;
+      c.strokeStyle = '#e4e8ed';
+      c.lineWidth = 1.5;
+      drawRoundRect(c, 96, ry, W - 192, 54, 12);
+      c.fill();
+      c.stroke();
+
+      c.fillStyle = '#5f6973';
+      c.font = '600 16px system-ui, -apple-system, sans-serif';
+      c.fillText(row.label, 122, ry + 27);
+
+      c.fillStyle = '#171c21';
+      c.font = '600 20px ui-monospace, SFMono-Regular, Menlo, monospace';
+      c.fillText(row.value, 256, ry + 27);
+
+      ry += 62;
+    });
+
+    // Bottom disclaimer (plenty of breathing room below the last row)
+    c.fillStyle = '#828d96';
+    c.font = '400 14px system-ui, -apple-system, sans-serif';
+    c.fillText('Synthetic sample screenshot generated locally in canvas — contains no real personal information.', 98, H - 62);
+
+    ops = [];
+    redoStack = [];
+    clearedBatch = null;
+    syncOpsGlobal();
+    isSample = true;
+    comparing = false;
+    syncToolUI();
+    render();
+    if (notify) showToast(formatMsg('sampleLoaded'));
+  }
+
+  function loadImageBlob(blob) {
+    if (!blob || !blob.type.startsWith('image/')) {
+      showToast(formatMsg('loadError'));
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const fit = RedactCore.fitSafeDimensions(img.naturalWidth || img.width, img.naturalHeight || img.height);
+      baseCanvas.width = fit.width;
+      baseCanvas.height = fit.height;
+      baseCtx.clearRect(0, 0, fit.width, fit.height);
+      baseCtx.fillStyle = '#ffffff';
+      baseCtx.fillRect(0, 0, fit.width, fit.height);
+      baseCtx.drawImage(img, 0, 0, fit.width, fit.height);
+      ops = [];
+      redoStack = [];
+      clearedBatch = null;
+      syncOpsGlobal();
+      isSample = false;
+      comparing = false;
+      syncToolUI();
+      render();
+      if (fit.resized) {
+        showToast(formatMsg('statusResized', { w: fit.width, h: fit.height }), 2800);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      showToast(formatMsg('loadError'));
+    };
+    img.setAttribute('src', url);
+  }
+
+  // Coordinate mapping (CSS pixels -> canvas bitmap pixels)
+  function pointerToCanvas(event) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / Math.max(1, rect.width);
+    const scaleY = canvas.height / Math.max(1, rect.height);
+    return {
+      x: Math.max(0, Math.min(canvas.width, (event.clientX - rect.left) * scaleX)),
+      y: Math.max(0, Math.min(canvas.height, (event.clientY - rect.top) * scaleY))
+    };
+  }
+
+  canvas.addEventListener('pointerdown', event => {
+    if (event.button !== 0 && event.pointerType === 'mouse') return;
+    if (!baseCanvas.width || !baseCanvas.height) return;
+    comparing = false;
+    const pt = pointerToCanvas(event);
+    try { canvas.setPointerCapture(event.pointerId); } catch {}
+    if (prefs.mode === 'brush') {
+      activeDrag = { id: event.pointerId, kind: 'brush', points: [pt] };
+    } else {
+      activeDrag = { id: event.pointerId, kind: 'rect', x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y };
+    }
+    render();
+  });
+
+  canvas.addEventListener('pointermove', event => {
+    if (!activeDrag || activeDrag.id !== event.pointerId) return;
+    const pt = pointerToCanvas(event);
+    if (activeDrag.kind === 'brush') {
+      const prev = activeDrag.points[activeDrag.points.length - 1];
+      if (!prev || Math.hypot(pt.x - prev.x, pt.y - prev.y) >= 2) {
+        activeDrag.points.push(pt);
+        render();
+      }
+    } else {
+      activeDrag.x1 = pt.x;
+      activeDrag.y1 = pt.y;
+      render();
+    }
+  });
+
+  function finishDrag(event) {
+    if (!activeDrag || activeDrag.id !== event.pointerId) return;
+    const drag = activeDrag;
+    activeDrag = null;
+    try { canvas.releasePointerCapture(event.pointerId); } catch {}
+    if (drag.kind === 'brush') {
+      if (drag.points.length > 0) {
+        ops.push({ type: 'brush', points: drag.points, size: prefs.brushSize, color: prefs.color });
+        redoStack = [];
+        clearedBatch = null;
+      }
+    } else {
+      const box = RedactCore.normalizeRect(drag.x0, drag.y0, drag.x1, drag.y1, canvas.width, canvas.height);
+      if (box.w >= 4 && box.h >= 4) {
+        if (prefs.mode === 'solid') {
+          ops.push({ type: 'solid', ...box, color: prefs.color });
+        } else {
+          ops.push({ type: 'mosaic', ...box, blockSize: prefs.mosaicSize, hardQuantize: prefs.hardQuantize });
+        }
+        redoStack = [];
+        clearedBatch = null;
+      }
+    }
+    syncOpsGlobal();
+    syncToolUI();
+    render();
+  }
+
+  canvas.addEventListener('pointerup', finishDrag);
+  canvas.addEventListener('pointercancel', finishDrag);
+
+  // Mode, color, sliders (explicitly wired by id)
+  for (const id of ['modeSolid', 'modeMosaic', 'modeBrush']) {
+    const btn = el(id);
+    btn.onclick = () => {
+      prefs.mode = btn.dataset.mode;
+      savePrefs();
+      syncToolUI();
+    };
+  }
+  for (const id of ['colorBlack', 'colorWhite']) {
+    const btn = el(id);
+    btn.onclick = () => {
+      prefs.color = btn.dataset.color;
+      savePrefs();
+      syncToolUI();
+    };
+  }
+  el('mosaicSize').oninput = e => {
+    prefs.mosaicSize = Number(e.target.value);
+    el('mosaicSizeOut').textContent = prefs.mosaicSize + ' px';
+    savePrefs();
+  };
+  el('hardQuantize').onchange = e => {
+    prefs.hardQuantize = e.target.checked;
+    savePrefs();
+  };
+  el('brushSize').oninput = e => {
+    prefs.brushSize = Number(e.target.value);
+    el('brushSizeOut').textContent = prefs.brushSize + ' px';
+    savePrefs();
+  };
+  el('exportFormat').onchange = e => {
+    prefs.exportFormat = e.target.value === 'jpeg' ? 'jpeg' : 'png';
+    savePrefs();
+  };
+
+  // Actions
+  el('undo').onclick = () => {
+    if (ops.length > 0) {
+      redoStack.push(ops.pop());
+    } else if (clearedBatch !== null && clearedBatch.length > 0) {
+      ops = clearedBatch;
+      clearedBatch = null;
+    } else {
+      return;
+    }
+    syncOpsGlobal();
+    syncToolUI();
+    render();
+  };
+
+  el('redo').onclick = () => {
+    if (!redoStack.length) return;
+    ops.push(redoStack.pop());
+    clearedBatch = null;
+    syncOpsGlobal();
+    syncToolUI();
+    render();
+  };
+
+  el('clear').onclick = () => {
+    if (!ops.length) return;
+    clearedBatch = ops.slice();
+    ops = [];
+    redoStack = [];
+    syncOpsGlobal();
+    syncToolUI();
+    render();
+    showToast(formatMsg('clearedToast'));
+  };
+
+  const compareBtn = el('compare');
+  const setCompare = active => {
+    if (!ops.length && active) return;
+    comparing = active;
+    render();
+  };
+  compareBtn.addEventListener('pointerdown', () => setCompare(true));
+  compareBtn.addEventListener('pointerup', () => setCompare(false));
+  compareBtn.addEventListener('pointerleave', () => setCompare(false));
+  compareBtn.addEventListener('pointercancel', () => setCompare(false));
+  compareBtn.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') setCompare(true); });
+  compareBtn.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') setCompare(false); });
+  compareBtn.addEventListener('blur', () => setCompare(false));
+
+  // Image sources
+  el('openImage').onclick = () => el('fileInput').click();
+  el('fileInput').onchange = e => {
+    const file = e.target.files?.[0];
+    if (file) loadImageBlob(file);
+    e.target.value = '';
+  };
+  el('loadSample').onclick = () => loadSampleScreenshot(true);
+
+  el('pasteImage').onclick = async () => {
+    if (navigator.clipboard && typeof navigator.clipboard.read === 'function') {
+      try {
+        const items = await navigator.clipboard.read();
+        for (const item of items) {
+          const imgType = item.types.find(t => t.startsWith('image/'));
+          if (imgType) {
+            const blob = await item.getType(imgType);
+            loadImageBlob(blob);
+            return;
+          }
+        }
+        showToast(formatMsg('pasteEmpty'));
+        return;
+      } catch {
+        showToast(formatMsg('pasteTip'));
+        return;
+      }
+    }
+    showToast(formatMsg('pasteTip'));
+  };
+
+  document.addEventListener('paste', event => {
+    const items = event.clipboardData?.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type.startsWith('image/')) {
+        const blob = item.getAsFile();
+        if (blob) {
+          event.preventDefault();
+          loadImageBlob(blob);
+          return;
+        }
+      }
+    }
+  });
+
+  // Drag & drop
+  let dragDepth = 0;
+  function hasFiles(e) {
+    return e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+  }
+  dropZone.addEventListener('dragenter', e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth++;
+    dropZone.classList.add('dragover');
+    dragOverlay.hidden = false;
+  });
+  dropZone.addEventListener('dragover', e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+  });
+  dropZone.addEventListener('dragleave', () => {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) {
+      dropZone.classList.remove('dragover');
+      dragOverlay.hidden = true;
+    }
+  });
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dragDepth = 0;
+    dropZone.classList.remove('dragover');
+    dragOverlay.hidden = true;
+    const file = e.dataTransfer?.files?.[0];
+    if (file) loadImageBlob(file);
+  });
+
+  // Flattened anti-forensic export (no layers, no EXIF/GPS/ICC metadata)
+  function buildFlatExportCanvas(forJpeg = false) {
+    const out = document.createElement('canvas');
+    out.width = baseCanvas.width;
+    out.height = baseCanvas.height;
+    const octx = out.getContext('2d', { willReadFrequently: true });
+    if (forJpeg) {
+      octx.fillStyle = '#ffffff';
+      octx.fillRect(0, 0, out.width, out.height);
+    }
+    octx.drawImage(baseCanvas, 0, 0);
+    const imgData = octx.getImageData(0, 0, out.width, out.height);
+    for (const op of ops) {
+      RedactCore.applyOpToImageData(imgData, op);
+    }
+    octx.putImageData(imgData, 0, 0);
+    return out;
+  }
+
+  function exportBlob(format = prefs.exportFormat) {
+    const isJpeg = format === 'jpeg';
+    const mime = isJpeg ? 'image/jpeg' : 'image/png';
+    const out = buildFlatExportCanvas(isJpeg);
+    return new Promise((resolve, reject) => {
+      out.toBlob(blob => {
+        if (blob) resolve(blob);
+        else reject(Error('Export failed'));
+      }, mime, isJpeg ? 0.92 : undefined);
+    });
+  }
+
+  function timestampName(ext) {
+    const d = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    return `redacted-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.${ext}`;
+  }
+
+  el('download').onclick = async () => {
+    try {
+      const fmt = prefs.exportFormat;
+      const ext = fmt === 'jpeg' ? 'jpg' : 'png';
+      const blob = await exportBlob(fmt);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.setAttribute('href', url);
+      a.download = timestampName(ext);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast(formatMsg('savedToast', { fmt: ext.toUpperCase() }));
+    } catch {
+      showToast(formatMsg('loadError'));
+    }
+  };
+
+  el('copyImage').onclick = async () => {
+    if (!navigator.clipboard || typeof navigator.clipboard.write !== 'function' || typeof ClipboardItem === 'undefined') {
+      showToast(formatMsg('copyUnsupported'));
+      return;
+    }
+    try {
+      const blob = await exportBlob('png');
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      showToast(formatMsg('copiedToast'));
+    } catch {
+      showToast(formatMsg('copyUnsupported'));
+    }
+  };
+
+  // Share tool button inside Help dialog (R053)
+  el('shareApp').onclick = async () => {
+    const url = location.protocol === 'file:'
+      ? 'https://peterkuo.github.io/redaction-pen/'
+      : location.origin + location.pathname;
+    const shareData = { title: currentMessages().appTitle, url };
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        showToast(formatMsg('shareCopied'));
+        return;
+      }
+    } catch {}
+    showToast(url, 3200);
+  };
+
+  // Preferences JSON backup (no screenshots included)
+  el('exportPrefs').onclick = () => {
+    const payload = { app: 'redaction-pen', version: typeof RELEASE === 'string' ? RELEASE : 'v001', prefs };
+    const blob = new Blob([JSON.stringify(payload, null, 2) + '\n'], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.setAttribute('href', url);
+    a.download = 'redaction-pen-prefs.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showToast(formatMsg('prefsExported'));
+  };
+
+  el('importPrefs').onclick = () => el('prefsInput').click();
+  el('prefsInput').onchange = async e => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const incoming = parsed && parsed.prefs ? parsed.prefs : parsed;
+      const clean = RedactCore.sanitizePrefs(incoming);
+      if (!Object.keys(clean).length) throw Error('empty');
+      Object.assign(prefs, clean);
+      savePrefs();
+      syncToolUI();
+      showToast(formatMsg('prefsImported'));
+    } catch {
+      showToast(formatMsg('prefsInvalid'));
+    }
+  };
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', event => {
+    if (event.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(event.target.tagName)) return;
+    const mod = event.ctrlKey || event.metaKey;
+    if (mod && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      if (event.shiftKey) el('redo').click();
+      else el('undo').click();
+    } else if (mod && event.key.toLowerCase() === 'y') {
+      event.preventDefault();
+      el('redo').click();
+    }
+  });
+
+  // Expose minimal read-only inspection helper for tests
+  window.__redactPen = Object.freeze({
+    getMarkCount: () => ops.length,
+    getSize: () => ({ width: baseCanvas.width, height: baseCanvas.height }),
+    isSample: () => isSample,
+    getPrefs: () => ({ ...prefs }),
+    hasPendingUndoClear: () => clearedBatch !== null && clearedBatch.length > 0
+  });
+
+  // Boot
+  translate();
+  loadSampleScreenshot(false);
+}
+</script>
+</body>
+</html>
